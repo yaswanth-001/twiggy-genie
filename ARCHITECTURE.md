@@ -39,6 +39,8 @@ The simulator advances at 10, 30, 60 and 90 seconds to ACCEPTED, PREPARING, OUT_
 
 The local parser extracts cuisine, dish, spice, diet, exclusions, servings, price and ETA. It searches the eligible catalogue and can prepare a reversible cart edit. Browsing returns choices. A missing reference, vague request, or unidentified restaurant gets one question. A request for unavailable food gets an explanation. The optional language model may propose a search. Its output is schema checked and enters the same profile enforcement path. Checkout uses a separate explicit branch.
 
+Each bearer session has independent chat consent state. A yes following an unavailable dish requests suggestions only. The search preserves quantity, dietary exclusions, price and ETA. Time-based suggestions rank up to 100 eligible matches using Asia/Kolkata time. No preference can override the profile.
+
 Chat retains choices and preview state in memory for up to an hour of inactivity. The SQL cart survives a restart, but a fresh preview is required in chat. “My usual” reuses the latest non-cancelled single-item order only if the most recent order qualifies. It rechecks current profile rules. The grammar handles common phrases and has limited coverage of compound requests. It does not guarantee arbitrary natural language understanding.
 
 ## Demo sequence

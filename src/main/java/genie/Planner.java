@@ -30,6 +30,7 @@ class Planner {
     }
     static ObjectNode filters(String s,Catalog catalog){
         var a=JSON.createObjectNode();
+        s=s.replaceAll("(?<=\\d),(?=\\d{3}\\b)","");
         String price=capture(s,"(?:under|below|budget|less than|within|up to|max|₹|rs\\.?|inr)\\s*(?:₹|rs\\.?)?\\s*(\\d+)(?!\\d|\\s*min)");
         String eta=capture(s,"(\\d+)\\s*(?:mins?|minutes?)\\b");
         String rating=capture(s,"(?:rated|rating|stars? above)\\s*(?:above |over )?(\\d(?:\\.\\d)?)");
@@ -39,15 +40,16 @@ class Planner {
         if(s.matches(".*(mild|less spicy|not spicy|kam teekha|low spice|no spice).*"))a.put("max_spice",2);
         else if(s.matches(".*(spicy|teekha|tikha|spiciest).*"))a.put("min_spice",4);
         if(s.contains("jain"))a.put("diet","jain");
+        else if(s.matches(".*\\b(no|without|avoid|bina) (chicken|fish|meat|prawns?|mutton|non[ -]?veg)\\b.*"))a.put("diet","veg");
         else if(s.matches(".*\\b(vegetarian|veg)\\b.*")&&!s.contains("non veg")&&!s.contains("non-veg"))a.put("diet","veg");
         for(var c:cuisines)if(s.contains(c))a.put("cuisine",c);
         Set<String> avoid=new HashSet<>();
-        for(var x:List.of("peanut","nut","tree nut","dairy","milk","soy","gluten","egg","shellfish")){
+        for(var x:List.of("peanut","nut","tree nut","dairy","milk","soy","gluten","egg","shellfish","lactose","wheat","almond","cashew","walnut")){
             if(s.matches(".*(?:no |without |allergic to |avoid |allergy to |free of |bina )[^.]{0,25}\\b"+x+"s?\\b.*")
                 ||s.matches(".*\\b"+x+"s?[ -](?:free|allergy).*"))avoid.add(x);
         }
         if(!avoid.isEmpty())a.set("allergens",node(avoid));
-        String normalized=s.replace("biryanis","biryani").replace("dosas","dosa").replace("prawns","prawn");
+        String normalized=s.replaceAll("\\b(no|without|avoid|bina) (chicken|fish|egg|prawns?|mutton)\\b","").replace("biryanis","biryani").replace("dosas","dosa").replace("prawns","prawn");
         String q="";
         for(var d:catalog.dishes().values()){
             var dish=d.get("name").toString().toLowerCase().split(" \\(")[0];

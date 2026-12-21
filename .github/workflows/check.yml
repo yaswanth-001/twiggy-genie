@@ -27,4 +27,6 @@ jobs:
         if: always()
         with:
           name: evaluation
-          path: target/eval.json
+          path: |
+            target/eval.json
+            target/challenges.json

@@ -121,7 +121,7 @@ function App(){
     update(old=>[...old,{tools:[],text:'Cart updated. Review the new total before confirming.'}]);fail('')
    }catch(e){fail(e.message)}finally{working(false)}
  }
- const prompts=['Something spicy under ₹300','Show me mild dishes','Find dinner in 30 minutes'];
+ const prompts=['Something spicy under ₹300','Suggest food for right now','Find dinner in 30 minutes'];
  return <>
  <header><div className="brand"><span>✦</span>Twiggy <em>Genie</em></div>
  <button className="location" disabled={busy} onClick={()=>show(true)}><FiMapPin/>{p.city}<FiChevronDown/></button>
@@ -140,15 +140,15 @@ function App(){
  {m.tools.map((t,k)=><div key={k}>{t.ok?'✓':'×'} {t.name} · {t.ms} ms</div>)}</details>}
  <div className="answer">{m.text||(busy?'Looking into it…':'')}</div>
  {m.choices?.map((d,k)=><button className="choice" key={d.id} disabled={busy||i!==messages.length-1} onClick={()=>send('pick '+(k+1))}><span>{d.name}<small>{d.restaurant} · {d.eta_minutes} min · ★ {d.rating}</small></span>₹{d.price}<FiPlus/></button>)}
- {!busy&&i===messages.length-1&&/reply yes/i.test(m.text)&&<div className="pills"><button onClick={()=>send('yes')}>Yes, confirm</button><button onClick={()=>send('no')}>No thanks</button></div>}
+ {!busy&&i===messages.length-1&&/reply yes|show other dishes/i.test(m.text)&&<div className="pills"><button onClick={()=>send('yes')}>{m.text.includes('Show other dishes')?'Yes, show options':'Yes, confirm'}</button><button onClick={()=>send('no')}>No thanks</button></div>}
  </article>)}
  {order&&<div className="tracking"><FiClock/> Order {order.order_id.slice(0,6)} · {order.status.replaceAll('_',' ')} · ₹{order.total}</div>}
  <div ref={bottom}/></div>
  <div className="composer">{error&&<p role="alert">{error}</p>}
  <form onSubmit={e=>{e.preventDefault();send(input)}}>
  <input aria-label="Message Genie" maxLength="800" value={input} onChange={e=>setInput(e.target.value)} placeholder={recording?'Listening…':'Ask Genie for food…'}/>
- <button type="button" aria-label="Speak replies" aria-pressed={audio} onClick={()=>speak(!audio)}>{audio?<FiVolume2/>:<FiVolumeX/>}</button>
- <button type="button" aria-label="Dictate" aria-pressed={recording} disabled={recording} onClick={mic}><FiMic/></button>
+ <button type="button" title="Read replies aloud" aria-label="Speak replies" aria-pressed={audio} onClick={()=>speak(!audio)}>{audio?<FiVolume2/>:<FiVolumeX/>}</button>
+ <button type="button" title="Speak your order" aria-label="Dictate" aria-pressed={recording} disabled={recording} onClick={mic}><FiMic/></button>
  <button className="send" aria-label="Send" disabled={busy||!input.trim()}><FiArrowUp/></button></form>
  <small>Demo orders only · Genie always asks before placing an order.</small></div>
  </section>

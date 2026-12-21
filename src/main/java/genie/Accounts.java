@@ -56,6 +56,8 @@ class Accounts {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Check email and password.");
         return session((String)rows.getFirst().get("id"));
     }
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay=3600000)
+    void purgeExpired(){db.update("delete from sessions where expires<=?",now());}
     @PostMapping("/logout")
     void logout(@RequestHeader("Authorization") String h){
         user(h);
@@ -85,9 +87,10 @@ class Accounts {
         if(address.isBlank())address=city+" centre";
         double[] centre=cities.get(city);
         double lat=p.path("lat").asDouble(centre[0]),lng=p.path("lng").asDouble(centre[1]);
+        check(!p.has("budget")||p.get("budget").isIntegralNumber()&&p.get("budget").canConvertToInt(),"Budget must be a whole number.");
         int budget=p.path("budget").asInt(500);
         check(budget>0 && budget<=100000 && address.length()<=250 && Math.abs(lat-centre[0])<1 && Math.abs(lng-centre[1])<1,"Check address, coordinates and budget.");
-        db.update("update accounts set city=?,address=?,lat=?,lng=?,diet=?,allergens=?,budget=?,revision=revision+1,preferences=null where id=?",
+        db.update("update accounts set city=?,address=?,lat=?,lng=?,diet=?,allergens=?,budget=?,revision=revision+1 where id=?",
             city,address,lat,lng,diet,String.join(",",allergies(p.path("allergens"))),budget,uid);
     }
 }

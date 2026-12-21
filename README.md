@@ -68,11 +68,12 @@ Run `npx @modelcontextprotocol/inspector`. Select Streamable HTTP, enter http://
 
 Use mode set, remove, or replace in add_to_cart for edits. With replace, provide replace_id for the old dish. Search also accepts city, cuisine, veg, diet, allergens, min_spice, max_spice and limit. Filters can narrow the saved profile. They cannot relax it. An empty menu means no eligible items. Prices are per serving. Minimum rating refers to the restaurant.
 
-For the official SDK smoke test, start the server, then run `npm install --no-save @modelcontextprotocol/sdk@1` and `node scripts/mcp-smoke.mjs`. Set BASE_URL for a remote deployment. CI includes this check.
+For the official SDK smoke test, start the server, then run `npm install --no-save @modelcontextprotocol/sdk@1` and `node scripts/mcp-smoke.mjs`. Set BASE_URL for a remote deployment. CI includes this check. On Windows with Node.js 22, start the app and run scripts\\verify-live.cmd in a second window. Set BASE_URL to your HTTPS app origin first to test deployment. This creates a fresh evaluation account and places then cancels one simulated order.
 
 ## Try the chat
 
 - “Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I am vegetarian” in Bengaluru.
+- “Suggest food for right now” ranks eligible dishes by Indian local time. “Order pizza without dairy under ₹300” followed by “yes” shows alternatives while preserving the price and exclusion. Choosing a replacement still requires a separate preview and consent.
 - “Show me mild dishes” then click an option. Try “make it two” within budget.
 - “Order spicy paneer” then “swap the paneer for something less spicy”.
 - “Something nice” prompts one question. “No” preserves the cart. “Preview order” restarts confirmation.
@@ -92,8 +93,10 @@ Run `mvn test` with GENIE_API_KEY unset. FlowTest runs the HTTP controllers in S
 | Supplied intents completed | 35 of 40 (87.5%) |
 | Tasks with measured constraint violations | 0 |
 | Mean agent tool calls | 3.10 |
-| Mean task duration | 63.6 ms |
+| Mean task duration | 33.45 ms |
 | External inference cost | $0 |
+
+The separate **15/15** local challenge results are in target/challenges.json. These are author-designed cases, independent of the organizer’s hidden tests. They cover request tampering, budget rollback, account isolation, forged and superseded confirmations, all seven allergen labels, restaurant closure, combined filters and all 120 menus. Additional dialogue checks exercise two simultaneous sessions, changing spice level and accepting alternatives safely.
 
 The timer includes the first chat request, verification calls, and successful confirmation turns. It excludes registration, server startup, network and rendering. Tool counts exclude scorer probes. The scorer checks pre-consent order absence, diet, listed allergens and totals, plus task-specific outcomes. A match must preview, wait for yes and actually place the order. Clarifications, safe refusals and the unknown restaurant case have their own assertions. “Light” is not independently scored. No nutrition data is provided.
 

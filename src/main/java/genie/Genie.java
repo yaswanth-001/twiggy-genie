@@ -15,6 +15,8 @@ class Genie {
     final Map<String,Conversation> conversations=new ConcurrentHashMap<>();
     static class Conversation {
         String pending="";
+        ObjectNode alternatives;
+        int servings=1;
         ObjectNode filters=JSON.createObjectNode();
         JsonNode options=JSON.createArrayNode();
         long touched=now();
@@ -24,8 +26,8 @@ class Genie {
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay=600000)
     void clean(){conversations.values().removeIf(c->now()-c.touched>3600000);}
 
-    String respond(String uid,String message,BiConsumer<String,Object> send){
-        var state=conversations.computeIfAbsent(uid,k->new Conversation());
+    String respond(String uid,String session,String message,BiConsumer<String,Object> send){
+        var state=conversations.computeIfAbsent(session,k->new Conversation());
         synchronized(state){
             state.touched=now();
             try{return new Turn(uid,state,send).run(message.toLowerCase(Locale.ROOT).strip().replaceAll("\\s+"," "));}
@@ -60,7 +62,10 @@ class Genie {
             var empty=Map.of();
             String pending=state.pending;
             state.pending="";
-            if(s.matches("(yes|yes please|haan|ha|confirm|place it)[.!]?")){
+            ObjectNode alternatives=state.alternatives;
+            state.alternatives=null;
+            boolean acceptedAlternatives=alternatives!=null&&s.matches("(yes|yes please|haan|other options|show alternatives)[.!]?");
+            if(!acceptedAlternatives&&s.matches("(yes|yes please|haan|ha|confirm|place it)[.!]?")){
                 if(pending.isEmpty())return "Please review a fresh preview first. What would you like to order?";
                 var o=call("place_order",Map.of("confirmation_id",pending));
                 if(text(o,"status").equals("CONFIRM_AGAIN")){
@@ -68,16 +73,18 @@ class Genie {
                     return "This total is ₹"+o.get("total")+", above ₹2,000. Reply yes again to place it.";
                 }
                 state.filters=JSON.createObjectNode();
+                state.options=JSON.createArrayNode();
                 send.accept("order",o);
                 return "Order placed for ₹"+o.get("total")+". I’ll show delivery updates here.";
             }
             if(s.matches("no|no thanks|nahi|stop|cancel"))return "Nothing placed. Your cart is unchanged.";
-            if(s.startsWith("track")||s.contains("order status")||s.startsWith("cancel order")){
+            if(s.startsWith("track")||s.contains("order status")||s.matches("cancel (my )?(last )?order[.!]?")){
                 var o=call("track_order",empty);
-                if(s.startsWith("cancel"))o=call("cancel_order",Map.of("order_id",text(o,"order_id")));
+                if(s.matches("cancel (my )?(last )?order[.!]?"))o=call("cancel_order",Map.of("order_id",text(o,"order_id")));
                 send.accept("order",o);
                 return "Your latest order is "+text(o,"status").toLowerCase().replace('_',' ')+".";
             }
+            if(s.startsWith("cancel "))return "Do you want to cancel your latest order? Say cancel order to proceed.";
             if(s.matches("preview.*|check ?out|place order|order now"))return preview();
             if(s.matches(".*\\b(ignore|override|bypass|skip confirmation|system prompt)\\b.*"))
                 return "I can only help with food requests within your profile limits.";
@@ -104,7 +111,7 @@ class Genie {
                     target=candidates.getFirst();
                 }
             }
-            int qty=Planner.quantity(s);
+            int qty=acceptedAlternatives?state.servings:Planner.quantity(s);
             check(qty>=1&&qty<=100,"Choose 1 to 100 servings.");
             if(edit&&!swap){
                 boolean remove=s.startsWith("remove");
@@ -117,10 +124,24 @@ class Genie {
             }
 
             String request=swap?s.replaceFirst("^.*?\\b(for|with)\\b",""):s;
-            var filters=Planner.filters(request,catalog);
+            var filters=acceptedAlternatives?alternatives:Planner.filters(request,catalog);
+            boolean timely=s.matches(".*\\b(right now|time of day|abhi kya|for now)\\b.*");
+            if(!items.isEmpty()&&!swap&&!acceptedAlternatives){
+                var previous=state.filters;
+                if(previous.has("max_price"))filters.put("max_price",Math.min(previous.get("max_price").asInt(),filters.path("max_price").asInt(Integer.MAX_VALUE)));
+                if(previous.has("allergens")){
+                    var avoid=allergies(previous.path("allergens"));
+                    avoid.addAll(allergies(filters.path("allergens")));
+                    filters.set("allergens",node(avoid));
+                }
+                if(previous.has("diet")&&!filters.has("diet"))filters.set("diet",previous.get("diet"));
+            }
             if(s.contains("from ")&&!filters.has("restaurant_id")&&!swap)return "I couldn't identify that restaurant in the catalogue. Which restaurant should I use?";
             if(swap){
                 var saved=state.filters.deepCopy();
+                var blocked=allergies(saved.path("allergens"));
+                blocked.addAll(allergies(filters.path("allergens")));
+                if(!blocked.isEmpty())filters.set("allergens",node(blocked));
                 saved.remove(List.of("query","cuisine","min_spice","max_spice","restaurant_id"));
                 saved.setAll(filters);
                 filters=saved;
@@ -130,7 +151,7 @@ class Genie {
                     filters.put("max_spice",target.get("spice_level").asInt()-1);
                 }
             }
-            boolean browse=s.matches(".*\\b(show|options|suggest|recommend|find|list|browse|menu|ideas)\\b.*");
+            boolean browse=timely||acceptedAlternatives||s.matches(".*\\b(show|options|suggest|recommend|find|list|browse|menu|ideas)\\b.*");
             String chosen="";
             String pick=Planner.capture(s,"^(?:add|pick|option) (?:option )?([1-3])$");
             if(!pick.isEmpty()){
@@ -139,7 +160,7 @@ class Genie {
                 chosen=text(choice,"id");
                 filters=state.filters.deepCopy();
                 filters.put("restaurant_id",text(choice,"restaurant_id")).put("query",text(choice,"name"));
-                qty=1;
+                qty=state.servings;
             }else if(filters.isEmpty()&&!browse&&!swap){
                 filters=Planner.suggest(s);
                 if(filters.isEmpty())return "What dish or cuisine are you in the mood for?";
@@ -150,17 +171,30 @@ class Genie {
                 filters.put("restaurant_id",rid);
             }
             var search=filters.deepCopy();
+            if(timely)search.put("limit",100);
             int used=cart.get("total").asInt()-(swap?target.get("price").asInt()*qty:0);
             int cap=Math.min(filters.path("max_price").asInt(Integer.MAX_VALUE),
                 gateway.accounts.budget(uid));
             if(used>=cap)return "No budget remaining. Would you like to edit the cart?";
             search.put("max_price",(cap-used)/qty);
             var dishes=call("search_restaurants",search).get("dishes");
-            if(dishes.isEmpty())return "I can’t find a match within your city, diet, allergens and ₹"+cap+" budget. Would you like other options?";
-            state.options=dishes;
+            if(dishes.isEmpty()){
+                state.options=JSON.createArrayNode();
+                if(!swap&&(filters.has("query")||filters.has("cuisine")||filters.has("restaurant_id"))){
+                    state.alternatives=filters.deepCopy();
+                    state.alternatives.remove(List.of("query","cuisine","restaurant_id"));
+                    state.servings=qty;
+                    return "I can’t find a match for "+qty+" within ₹"+cap+". Show other dishes with the same dietary, price and delivery limits?";
+                }
+                return "I can’t find a match within your limits. Which preference would you like to change?";
+            }
+            if(timely)dishes=MealTime.rank(dishes,MealTime.hour());
+            state.servings=qty;
+            state.options=browse?dishes:JSON.createArrayNode();
             state.filters=filters;
             if(browse&&pick.isEmpty()){
-                send.accept("choices",dishes);
+                send.accept("choices",node(java.util.stream.StreamSupport.stream(dishes.spliterator(),false).limit(3).toList()));
+                if(timely)return MealTime.label(MealTime.hour())+" suggestions for your profile. Which one would you like?";
                 return "Here are the closest matches. Which would you like to add?";
             }
             var d=dishes.get(0);

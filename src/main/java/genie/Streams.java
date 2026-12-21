@@ -27,7 +27,7 @@ class Streams {
         Thread.startVirtualThread(()->{
             try{
                 BiConsumer<String,Object> send=(type,value)->emit(stream,type,value);
-                String response=genie.respond(uid,message,send);
+                String response=genie.respond(uid,digest(h),message,send);
                 for(String chunk:response.split("(?<=\\s)")){
                     send.accept("delta",chunk);
                     if(!Boolean.getBoolean("genie.eval"))Thread.sleep(15);

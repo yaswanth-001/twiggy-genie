@@ -59,7 +59,7 @@ class Schemas {
                 case "integer" -> v.isIntegralNumber()&&v.canConvertToInt();
                 case "number" -> v.isNumber();
                 case "boolean" -> v.isBoolean();
-                case "array" -> v.isArray();
+                case "array" -> v.isArray() && v.size()<=24 && java.util.stream.StreamSupport.stream(v.spliterator(),false).allMatch(JsonNode::isTextual);
                 case "string" -> v.isTextual()&&v.asText().length()<=180;
                 default -> false;
             };

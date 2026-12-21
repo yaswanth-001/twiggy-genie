@@ -33,6 +33,8 @@ class FlowTest {
             db=ctx.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
             service=ctx.getBean(Commerce.class);
             guards();
+            new Challenge(this).run();
+            dialogue();
             evaluate();
         }
     }
@@ -171,6 +173,38 @@ class FlowTest {
             reject("add_to_cart",Map.of("dish_id",d.get("id"),"allergens",List.of()));
         }
         System.out.println("Guard checks passed");
+    }
+
+    void dialogue() throws Exception {
+        var credentials=Map.of("email","demo@example.org","password","sample-test-123");
+        token=text(postJson("/api/login",credentials,200),"token");
+        chat("order paneer");
+        assertTrue(preview.has("confirmation_id"),reply.toString());
+        String owner=token;
+        token=text(postJson("/api/login",credentials,200),"token");
+        chat("yes");
+        reject("track_order",Map.of());
+        token=owner;
+        chat("yes");
+        assertTrue(call("track_order",Map.of()).has("order_id"));
+        login(Map.of("diet","veg","city","Bengaluru","budget",500));
+        chat("order pizza without dairy under 300");
+        assertTrue(reply.toString().contains("Show other dishes"));
+        chat("yes");
+        assertTrue(reply.toString().contains("closest matches"),reply.toString());
+        assertTrue(call("view_cart",Map.of()).get("items").isEmpty());
+        chat("pick 1");
+        assertTrue(preview.has("confirmation_id"),reply.toString());
+        assertTrue(preview.get("total").asInt()<=300);
+        assertFalse(preview.at("/items/0/allergens").toString().contains("dairy"));
+        reject("track_order",Map.of());
+        login(Map.of("diet","veg","city","Bengaluru"));
+        chat("Suggest food for right now");
+        assertTrue(reply.toString().contains("suggestions for your profile"));
+        var sample=node(List.of(Map.of("name","Dal Makhani"),Map.of("name","Masala Dosa")));
+        assertEquals("Masala Dosa",MealTime.rank(sample,8).at("/0/name").asText());
+        assertEquals("Dal Makhani",MealTime.rank(sample,20).at("/0/name").asText());
+        System.out.println("Dialogue tests passed");
     }
 
     void evaluate()throws Exception{
