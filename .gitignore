@@ -1,0 +1,16 @@
+data/
+target/
+node_modules/
+*.db
+*.log
+.env*
+.idea/
+.vscode/
+.settings/
+.project
+.classpath
+src/main/resources/static/app.js*
+*.zip
+*.jar
+*.class
+runtime/

@@ -1,0 +1,85 @@
+*{box-sizing:border-box}
+:root{--ink:#30231e;--muted:#796e68;--orange:#c73c13;--line:#e9e3db;--paper:#fbf9f5;color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif;background:var(--paper)}
+body,h1,h2,h3,p{margin:0}
+button,input,select{font:inherit;color:inherit}
+button,summary{cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;background:none;font-weight:600;transition:background .15s}
+button:disabled{cursor:default;opacity:.55}
+button:hover:not(:disabled){background:#f6e9dc}
+button:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #e69655;outline-offset:2px}
+svg{vertical-align:middle;flex:none}
+header,main{width:min(1240px,94%);margin:auto;display:flex}
+header{height:84px;align-items:center;gap:20px}
+.brand{font-size:25px;font-weight:800;letter-spacing:-1.3px;margin-right:auto}
+em{color:var(--orange);font-style:normal}
+.brand span,.author span{background:#fa5928;color:white;display:inline-grid;place-items:center;border-radius:12px;width:37px;height:37px;margin-right:4px;transform:rotate(-7deg)}
+.profile,.location,.suggestions button,.pills button{font-size:14px;padding:9px 15px;border-radius:30px}
+.profile,.pills button,.suggestions button{border:1px solid var(--line);background:white}
+.location svg:first-child,.suggestions svg{color:var(--orange)}
+main{height:calc(100dvh - 110px);min-height:590px;gap:22px}
+section,aside{background:white;border:1px solid var(--line);border-radius:26px;display:flex;flex-direction:column;box-shadow:0 6px 26px #44291205}
+section{flex:1;min-width:0}
+.history{overflow-y:auto;padding:24px 6% 4px;flex:1;display:flex;flex-direction:column}
+.welcome{margin:auto;text-align:center;width:100%;padding-bottom:15px}
+.bowl{width:clamp(126px,23vh,214px)}
+.eyebrow{font-size:11px;font-weight:800;color:var(--orange);letter-spacing:2px;margin:12px auto}
+h1{font-family:Georgia,serif;font-weight:500;font-size:clamp(40px,4.5vw,68px);line-height:1.03;letter-spacing:-2.6px}
+h1 em{font-style:italic}
+p{color:var(--muted);margin:14px 0}
+.suggestions,.pills{display:flex;flex-wrap:wrap;gap:8px}
+.suggestions{justify-content:center;margin-top:22px}
+.suggestions button{font-size:13px}
+.composer{padding:12px 5% 19px;text-align:center}
+.composer form{border:1px solid #dbd2ca;border-radius:19px;display:flex;padding:10px;align-items:center;gap:5px;box-shadow:0 4px 18px #482e1910}
+.composer form:focus-within{border-color:#e4865f}
+.composer input{flex:1;width:0;padding:10px;border:0;outline:none;font-size:16px}
+.composer button,.close{width:38px;height:38px;border-radius:50%;font-size:19px}
+.composer .send{background:var(--orange);color:white;font-size:23px}
+small{display:block;color:var(--muted);font-size:12px;line-height:1.5;margin-top:7px}
+aside{width:31%;min-width:315px;padding:28px;overflow-y:auto}
+h2,.total,.count,.author{display:flex;gap:10px;align-items:center}
+h2{font-size:21px;letter-spacing:-.65px}
+h2 b{margin-left:auto;color:#ad370f;background:#ffede2;width:26px;height:26px;border-radius:50%;text-align:center;font-size:15px}
+.prefs,.tracking{background:#edf6ee;color:#2f6640;border-radius:12px;padding:13px;font-size:14px;font-weight:600;margin:20px 0}
+.prefs svg,.tracking svg{margin-right:5px}
+.empty{margin:auto;text-align:center;padding:26px 0}
+.empty svg{font-size:68px;color:#dd7144;background:#fff1e6;border-radius:50%;padding:17px;margin-bottom:18px}
+.empty p{font-size:14px;margin-top:6px}
+.line{padding:18px 0;border-bottom:1px solid var(--line)}
+.count{margin-top:13px;font-size:14px}
+.count button{border-radius:9px;background:var(--paper);padding:9px}
+.count strong,.total strong{margin-left:auto}
+.total{padding:20px 0;border-top:1px dashed #dfd6cf;margin-top:auto;font-size:18px;font-weight:600}
+.primary{background:var(--orange);color:white;width:100%;padding:14px;border-radius:14px}
+.primary:hover:not(:disabled),.composer .send:hover:not(:disabled){background:#a9300e}
+.primary:disabled{background:#e6e0da;color:#736a64;opacity:1}
+article{margin:8px 0 20px;line-height:1.6}
+.question{margin:0 0 25px auto;background:#fff0e4;width:fit-content;max-width:85%;padding:12px 18px;border-radius:18px 18px 3px 18px;overflow-wrap:anywhere}
+.author{font-weight:750}
+.author span{width:25px;height:25px;border-radius:8px;margin:0}
+.answer{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;margin:9px 0 13px}
+.trace{font-size:13px;color:#716860;margin-top:9px}
+.trace div{font:12px/1.8 monospace;padding-left:15px}
+.choice{width:100%;padding:14px;gap:14px;border:1px solid var(--line);border-radius:14px;margin:4px 0;text-align:left}
+.choice span{margin-right:auto}
+.overlay{position:fixed;inset:0;background:#291a145e;display:grid;place-items:center;padding:16px;z-index:2}
+.modal{background:white;width:min(445px,100%);max-height:94dvh;overflow:auto;padding:30px;border-radius:23px}
+.close{float:right}
+.modal label{display:block;font-weight:600;font-size:14px;margin:13px 0 6px;min-width:0}
+.modal input,.modal select{display:block;width:100%;padding:10px;border:1px solid #dcd4ce;border-radius:9px;margin-top:5px;background:white;font-weight:400}
+.modal summary{font-size:13px;margin-top:10px;color:var(--muted)}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pills button{padding:6px 12px}
+button[aria-pressed=true]{background:#ffe6d8;color:#a9340c;border-color:#ffb691}
+.modal .primary{margin-top:20px}
+.link{width:100%;margin-top:10px;padding:6px;color:var(--orange);border-radius:8px}
+[role=alert]{color:#ad2415}
+@media(max-width:850px){
+ header{height:68px;gap:4px}.location,.profile{font-size:12px;padding:7px}.brand{font-size:19px}.brand span{width:26px;height:26px;border-radius:8px}
+ main{height:auto;flex-direction:column;padding-bottom:18px;gap:12px}
+ section{flex:none;height:calc(100dvh - 110px);min-height:560px}
+ aside{min-width:0;width:100%;padding:20px}.bowl{width:130px}.suggestions{margin-top:14px}.suggestions button{font-size:12px;padding:7px 10px}
+ .history{padding:16px 5% 0}.composer{padding:8px 3% 12px}.composer small{font-size:10px}.composer form{gap:0;padding:6px}.composer input{font-size:15px}
+ .welcome p{font-size:14px}.empty{padding:7px}.empty svg{display:none}.profile svg{display:none}
+}
+@media(max-width:390px){.location svg:last-child,.brand span{display:none}.modal{padding:18px}}

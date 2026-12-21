@@ -1,0 +1,15 @@
+import {createHash} from 'node:crypto';
+import {existsSync,writeFileSync,readFileSync,mkdirSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+const url='https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip';
+const sha='c05d33d4d9099778d618b759b38c6c995690047e83b50cb12ba56ad35ce5c68f';
+const source=process.argv[2];
+const file='data/organizer.zip';
+if(!source&&existsSync('data/twiggy_genie_v1/intents.json'))process.exit(0);
+const bytes=source?readFileSync(source):Buffer.from(await (await fetch(url)).arrayBuffer());
+if(createHash('sha256').update(bytes).digest('hex')!==sha)throw Error('Archive does not match Round 2 v1.');
+mkdirSync('data',{recursive:true});
+writeFileSync(file,bytes);
+if(process.platform==='win32')execFileSync('powershell.exe',['-NoProfile','-Command','Expand-Archive -LiteralPath data/organizer.zip -DestinationPath data -Force']);
+else execFileSync('unzip',['-oq',file,'-d','data']);
+console.log('Verified and extracted organizer dataset.');
