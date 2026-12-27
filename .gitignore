@@ -14,3 +14,15 @@ src/main/resources/static/app.js*
 *.jar
 *.class
 runtime/
+
+# Local workstation and generated files
+.codex/
+.agents/
+.openai/
+.vscode/
+desktop.ini
+Thumbs.db
+*.dpapi
+*.pem
+*.key
+scripts/http-eval-results.json

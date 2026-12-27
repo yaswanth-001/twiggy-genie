@@ -19,6 +19,17 @@ class Streams {
         try{stream.send(SseEmitter.event().name(type).data(WIRE.writeValueAsString(data),org.springframework.http.MediaType.parseMediaType("text/plain;charset=UTF-8")));}
         catch(IOException e){throw new UncheckedIOException(e);}
     }
+    @GetMapping("/api/connection")
+    Map<String,Object> connection(@RequestHeader("Authorization") String h){
+        accounts.user(h);
+        var session=genie.mcp.new Turn(h);
+        var names=session.discover();
+        var read=session.call("view_cart",Map.of());
+        return Map.of("connected",names.containsAll(Schemas.tools.keySet())&&!read.path("isError").asBoolean()
+                &&read.at("/structuredContent/items").isArray(),
+            "tools",new TreeSet<>(names),"model_configured",Planner.enabled());
+    }
+
     @PostMapping(value="/api/chat",produces="text/event-stream")
     SseEmitter chat(@RequestHeader("Authorization") String h,@RequestBody JsonNode input){
         String uid=accounts.user(h),message=text(input,"message");
@@ -27,14 +38,18 @@ class Streams {
         Thread.startVirtualThread(()->{
             try{
                 BiConsumer<String,Object> send=(type,value)->emit(stream,type,value);
-                String response=genie.respond(uid,digest(h),message,send);
+                String response=genie.respond(uid,h,message,send);
                 for(String chunk:response.split("(?<=\\s)")){
                     send.accept("delta",chunk);
                     if(!Boolean.getBoolean("genie.eval"))Thread.sleep(15);
                 }
                 send.accept("done",true);
                 stream.complete();
-            }catch(Exception e){stream.completeWithError(e);}
+            }catch(Exception e){
+                org.slf4j.LoggerFactory.getLogger(Streams.class).warn("Chat stream stopped: {} at {}",e.getClass().getSimpleName(),e.getStackTrace().length==0?"unknown":e.getStackTrace()[0].getClassName()+"."+e.getStackTrace()[0].getMethodName()+":"+e.getStackTrace()[0].getLineNumber());
+                try{emit(stream,"stream_error","I couldn't finish that request. Check your cart and orders before trying again.");emit(stream,"done",true);stream.complete();}
+                catch(Exception disconnected){stream.completeWithError(disconnected);}
+            }
         });
         return stream;
     }

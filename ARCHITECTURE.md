@@ -2,7 +2,9 @@
 
 ## One service, three entry points
 
-React posts a message to /api/chat and reads server-sent events with a bearer-authenticated fetch. Streams starts a virtual thread for each conversation turn. Genie calls Gateway.invoke in process, the same implementation used for MCP tools/call. An MCP client posts JSON-RPC to /mcp. Direct commerce clients call POST /api/tools/{toolName}. All three paths run Schemas.validate and Commerce.call. Keeping the shared boundary inside the process saves a network hop. The web chat is not an independent remote MCP client.
+React posts a message to /api/chat and reads server-sent events with a bearer-authenticated fetch. Streams starts a virtual thread for each conversation turn. Genie uses McpClient to POST JSON-RPC requests to the bundled /mcp endpoint over loopback HTTP. External clients use the same endpoint through HTTPS. Each turn that uses tools starts with initialize, notifications/initialized and tools/list. Each tools/call uses that turn’s bearer credential. The shared transport never stores a user token. The server port comes from the embedded server and the host is fixed to 127.0.0.1.
+
+Commerce REST clients use POST /api/tools/{toolName}. All eight tools share Schemas.validate and Commerce.call. The web controller handles profile limits, cancellation of a declined preview and delivery notifications locally. The chat client never automatically retries an uncertain purchase. The connection check verifies discovery and reads the cart. It does not verify remote routing, TLS or a third-party model.
 
 | Entry point | Responsibility |
 | --- | --- |
@@ -17,7 +19,7 @@ React posts a message to /api/chat and reads server-sent events with a bearer-au
 
 Accounts store BCrypt password hashes. Session records store SHA-256 digests of randomly generated bearer tokens and an expiry timestamp. Ownership comes from the authenticated identity. There is no user ID parameter on any tool. Cart rows have a composite key of user and dish. Orders keep an immutable item snapshot, total, delivery label and creation time. A profile update clears the cart and outstanding preview.
 
-The catalogue is loaded from SQL on startup. The 3,000 dishes fit in memory. The service uses the dataset's is_open flag, the source of truth in this simulator. Restaurant descriptions are discarded during import. Only structured fields can affect ranking and availability. React renders strings as text. The optional language provider sees the user message alone.
+The catalogue is loaded from SQL on startup. The 3,000 dishes fit in memory. The service uses the dataset's is_open flag, the source of truth in this simulator. Restaurant descriptions are discarded during import. Only structured fields can affect ranking and availability. React renders strings as text. The optional language provider receives user input and may receive recent search filters.
 
 ## Search and delivery
 
@@ -37,7 +39,7 @@ The simulator advances at 10, 30, 60 and 90 seconds to ACCEPTED, PREPARING, OUT_
 
 ## Ask versus act
 
-The local parser extracts cuisine, dish, spice, diet, exclusions, servings, price and ETA. It searches the eligible catalogue and can prepare a reversible cart edit. Browsing returns choices. A missing reference, vague request, or unidentified restaurant gets one question. A request for unavailable food gets an explanation. The optional language model may propose a search. Its output is schema checked and enters the same profile enforcement path. Checkout uses a separate explicit branch.
+The local parser extracts cuisine, dish, spice, diet, exclusions, servings, price and ETA. It searches the eligible catalogue and can prepare a reversible cart edit. Browsing returns choices. A missing reference, vague request, or unidentified restaurant gets one question. A request for unavailable food gets an explanation. The optional language model may propose search, cart inspection or latest-order tracking. Model-only suggestions default to browsing. OrderLanguage handles common delivery questions locally, and GET /api/orders restores up to 25 authenticated receipts. Its output is schema checked and enters the same profile enforcement path. Checkout uses a separate explicit branch.
 
 Each bearer session has independent chat consent state. A yes following an unavailable dish requests suggestions only. The search preserves quantity, dietary exclusions, price and ETA. Time-based suggestions rank up to 100 eligible matches using Asia/Kolkata time. No preference can override the profile.
 
@@ -48,3 +50,28 @@ Chat retains choices and preview state in memory for up to an hour of inactivity
 Start with a vegetarian Bengaluru profile. Request a spicy meal under ₹300 within 30 minutes without peanuts. Expand the trace, inspect the price and ETA, and decline. Preview again, confirm, and watch status changes. Try a different account to show isolation. In MCP, preview twice and send the older ID. Show the failed attempt and explain why a model cannot override the database check.
 
 For a failure discussion, inspect the original Unicode regression and the unresolved Pune example in the README. Explain the difference between meeting the requested meal and preserving a budget when the requested meal cannot be supplied.
+
+
+## Guest and offer boundaries
+
+The guest marker is distinct from the anonymous evaluation-token accounts. A guest can discover catalogue items and edit its own basket after confirming dietary preferences. The order placement service rejects guest accounts even if a confirmation ID is supplied. Registering upgrades the same guest account and invalidates sessions and previews. The profile endpoint stores explicit confirmation of food preferences; changing them invalidates the cart and preview.
+
+Coupon activation is a separate authenticated app REST operation, preserving the eight MCP tool names and input schemas. The commerce transaction computes the subtotal, discount and payable total from trusted catalogue prices. Account locking serializes checkout and coupon mutations. Eligibility requires a registered account without prior orders. The previous preview revision is invalidated on coupon edits. Gross subtotal enforces existing budget and high-value confirmation rules. A separate order discount record preserves receipt totals.
+
+
+## Storefront promotion extension
+
+The active_promotions and order_promotion_codes tables allow a single non-stacking offer selection and an immutable order receipt label. The commerce service validates eligibility and computes discounts. Coupon edits invalidate the existing preview revision. The optional promotion report is authenticated with a distinct server-only admin secret and returns aggregate values only. No additional MCP tools are added. Catalogue dish-title matching prevents unrelated dishes from appearing solely because a matching term appears in a restaurant name.
+
+
+## Discovery and restaurant promotions
+
+The catalogue exposes eligible promotion flags derived from immutable restaurant price band and rating, and the minimum matching dish price. The storefront filters through existing MCP calls and sorts returned matches locally. All promotion eligibility and payable totals are revalidated in Commerce; no discounts relax profile budgets, diet or allergy constraints. Session bookmarks are UI-only and do not change catalog or order state.
+
+
+## Discovery and dining extension
+
+Discovery is a separate authenticated REST controller. Directory cards derive menu price ranges, pure-veg status, straight-line distance and filtered eligible dish counts from the existing SQL catalogue. No free-form dataset descriptions, reviews, or user-supplied text enter the MCP/LLM context. Actual ordering remains exclusively on the original eight commerce tools and confirmation service. SQL tables restaurant_favorites, restaurant_reviews and reservations support per-user favorite isolation, delivered-order verification, and simulated reservations. Reservation writes lock the restaurant row and validate slot capacity, registration, date, party size, and duplicate requests; cancellation requires the booking owner. No third-party booking, maps, or payments are implied.
+
+## Optional AI extension
+The authenticated voice API (/api/voice/status and /api/voice/transcribe) uses a fixed Groq URL, per-user throttling, bounded audio size and timeouts. Audio is transient and a transcript never triggers an order by itself. The preference_memory table contains only an opt-in user reference; delivered order snapshots supply local ranking candidates. WeatherAdvice requests city-centre forecasts with a bounded timeout and short cache; failure falls back to local time-based ranking. Both personalization and weather ranking run after catalogue safety filters. Existing MCP schema and validated confirmation lifecycle remain unchanged.

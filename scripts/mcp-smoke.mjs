@@ -22,5 +22,25 @@ try{
  assert.ok((await invoke('place_order',{confirmation_id})).isError);
  assert.equal((await ok('track_order',{order_id})).order_id,order_id);
  assert.equal((await ok('cancel_order',{order_id})).status,'CANCELLED');
- console.log('All eight tools passed over Streamable HTTP');
+ const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+ const connection=await fetch(base+'/api/connection',{headers});
+ assert.ok(connection.ok);
+ assert.equal((await connection.json()).connected,true);
+ async function chat(message){
+   const response=await fetch(base+'/api/chat',{method:'POST',headers,body:JSON.stringify({message})});
+   assert.ok(response.ok);
+   return (await response.text()).split(/\r?\n\r?\n/).filter(Boolean).map(event=>{
+     const lines=event.split(/\r?\n/);
+     return {type:lines[0].slice(6).trim(),value:JSON.parse(lines[1].slice(5))};
+   });
+ }
+ const latest=await chat('Where is my order?');
+ assert.ok(latest.some(e=>e.type==='order'&&e.value.order_id===order_id&&e.value.status==='CANCELLED'));
+ await ok('add_to_cart',{dish_id:'D0001'});
+ const preview=await chat('Preview order');
+ assert.ok(preview.some(e=>e.type==='tool'&&e.value.name==='preview_order'&&e.value.ok));
+ await chat('no');
+ assert.equal((await ok('view_cart')).total,343);
+ await ok('add_to_cart',{dish_id:'D0001',mode:'remove'});
+ console.log('Eight SDK tools, web MCP connection, shared cart and order status passed.');
 }finally{await client.close()}

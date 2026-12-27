@@ -21,21 +21,49 @@ class FlowTest {
     String token;
     int calls;
     StringBuilder reply;
-    JsonNode preview;
+    JsonNode preview,choices;
 
     public static void main(String[] args) throws Exception {new FlowTest().suite();}
     @Test void suite() throws Exception {
         System.setProperty("genie.eval","true");
         try(var ctx=new SpringApplicationBuilder(App.class).web(WebApplicationType.NONE).run(
             "--spring.datasource.url=jdbc:h2:mem:flow;MODE=MySQL;DATABASE_TO_LOWER=TRUE","--spring.datasource.username=sa","--spring.datasource.password=")){
-            http=MockMvcBuilders.standaloneSetup(ctx.getBean(Accounts.class),ctx.getBean(Gateway.class),ctx.getBean(Streams.class)).build();
+            http=MockMvcBuilders.standaloneSetup(ctx.getBean(Accounts.class),ctx.getBean(Gateway.class),ctx.getBean(Streams.class),ctx.getBean(Voice.class)).build();
+            var requests=new org.springframework.test.web.client.MockMvcClientHttpRequestFactory(http);
+            var rpcCounts=new java.util.concurrent.ConcurrentHashMap<String,Integer>();
+            ctx.getBean(McpClient.class).transport=org.springframework.web.client.RestClient.builder()
+                .requestFactory(requests).requestInterceptor((request,payload,chain)->{
+                    assertEquals("/mcp",request.getURI().getPath());
+                    assertTrue(request.getHeaders().getFirst("Authorization").startsWith("Bearer "));
+                    var method=text(parse(new String(payload,StandardCharsets.UTF_8)),"method");
+                    rpcCounts.merge(method,1,Integer::sum);
+                    return chain.execute(request,payload);
+                }).build();
             catalog=ctx.getBean(Catalog.class);
             db=ctx.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
             service=ctx.getBean(Commerce.class);
             guards();
+            var connection=http.perform(get("/api/connection").header("Authorization","Bearer "+token)).andReturn().getResponse();
+            assertEquals(200,connection.getStatus());
+            var report=parse(connection.getContentAsString(StandardCharsets.UTF_8));
+            assertTrue(report.path("connected").asBoolean());
+            assertEquals(8,report.path("tools").size());
+            assertFalse(report.path("model_configured").asBoolean());
             new Challenge(this).run();
             dialogue();
+            reportedConversation();
+            conversationUpgrade();
+            guestAndWelcomeOffer();
+            cartFollowUps();
+            dishSearchRegression();
+            freshHinglishRegression();
+            restaurantPromotionRegression();
+            aiExtras();
             evaluate();
+            for(String method:List.of("initialize","notifications/initialized","tools/list","tools/call"))
+                assertTrue(rpcCounts.getOrDefault(method,0)>0,method);
+            assertEquals(rpcCounts.get("initialize"),rpcCounts.get("tools/list"));
+            System.out.println("Web agent MCP requests through MockMvc: "+rpcCounts);
         }
     }
     JsonNode postJson(String path,Object payload,int status) throws Exception{
@@ -64,12 +92,14 @@ class FlowTest {
         r.getAsyncResult(20000);
         String stream=http.perform(asyncDispatch(r)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         reply=new StringBuilder();
+        choices=JSON.nullNode();
         preview=JSON.nullNode();
         String event="";
         for(String line:stream.split("\\R")){
             if(line.startsWith("event:"))event=line.substring(6).trim();
             if(!line.startsWith("data:"))continue;
             var data=parse(line.substring(5));
+            if(event.equals("choices"))choices=data;
             if(event.equals("tool"))calls++;
             if(event.equals("delta"))reply.append(data.asText());
             if(event.equals("cart")&&data.has("confirmation_id"))preview=data;
@@ -82,6 +112,27 @@ class FlowTest {
         postJson("/mcp",none,401);
         var signup=Map.of("email","demo@example.org","password","sample-test-123","city","Delhi","diet","veg");
         postJson("/api/signup",signup,200);
+        var duplicate=postJson("/api/signup",signup,409);
+        assertEquals("EMAIL_EXISTS",text(duplicate,"code"));
+        postJson("/api/signup",Map.of("email"," DEMO@EXAMPLE.ORG ","password","other-test-789","city","Delhi","diet","veg"),409);
+        postJson("/api/login",Map.of("email","demo@example.org","password","other-test-789"),401);
+        var invalid=postJson("/api/signup",Map.of("email","broken","password","test-user-123"),400);
+        assertTrue(text(invalid,"error").contains("email"));
+        var demo=Map.of("email","sample@example.com","password","test-user-123","diet","veg","city","Bengaluru",
+            "address","MG Road, Bengaluru","allergens",List.of("egg","peanut"),"budget",500);
+        var badInput=new HashMap<String,Object>(demo);
+        badInput.put("budget",0);
+        postJson("/api/signup",badInput,400);
+        badInput.put("budget",500);
+        badInput.put("lat",0);
+        postJson("/api/signup",badInput,400);
+        String account=text(postJson("/api/signup",demo,200),"token");
+        var resp=http.perform(get("/api/profile").header("Authorization","Bearer "+account)).andReturn().getResponse();
+        assertEquals(200,resp.getStatus());
+        assertEquals(2,parse(resp.getContentAsString()).path("allergens").size());
+        postJson("/api/signup",demo,409);
+        assertFalse(text(postJson("/api/login",demo,200),"token").isBlank());
+        System.out.println("Signup validation, rollback, duplicate email, login and saved profile passed");
         postJson("/api/login",signup,200);
         var profile=Map.of("city","Bengaluru","diet","veg","budget",5000);
         login(profile);
@@ -207,6 +258,241 @@ class FlowTest {
         System.out.println("Dialogue tests passed");
     }
 
+    JsonNode recentOrders() throws Exception {
+        var response=http.perform(get("/api/orders").header("Authorization","Bearer "+token)).andReturn().getResponse();
+        assertEquals(200,response.getStatus());
+        return parse(response.getContentAsString(StandardCharsets.UTF_8));
+    }
+    void guestAndWelcomeOffer() throws Exception {
+        var profile=Map.of("city","Bengaluru","diet","veg","budget",500,"allergens",List.of("peanut"),"address","MG Road");
+        token=text(postJson("/api/guest",profile,200),"token");
+        String guestToken=token;
+        var list=call("search_restaurants",Map.of("limit",100));
+        assertFalse(list.path("restaurants").isEmpty());
+        String dish=text(list.path("dishes").get(0),"id");
+        reject("add_to_cart",Map.of("dish_id",dish));
+        var updated=http.perform(put("/api/profile").header("Authorization","Bearer "+token)
+            .contentType("application/json").content(json(profile))).andReturn().getResponse();
+        assertEquals(200,updated.getStatus());
+        var matches=call("search_restaurants",Map.of("limit",100)).path("dishes");
+        var choice=java.util.stream.StreamSupport.stream(matches.spliterator(),false)
+            .filter(d->d.path("price").asInt()>=199).findFirst().orElseThrow();
+        var added=call("add_to_cart",Map.of("dish_id",text(choice,"id")));
+        assertTrue(added.path("total").asInt()>=199);
+        var pending=call("preview_order",Map.of());
+        reject("place_order",Map.of("confirmation_id",text(pending,"confirmation_id")));
+        postJson("/api/offer",Map.of("code","FIRST100"),400);
+        token=text(postJson("/api/signup",Map.of("email","guest-upgrade@example.org","password","local-test-123","address","MG Road"),200),"token");
+        assertNotEquals(guestToken,token);
+        assertEquals(added.path("subtotal"),call("view_cart",Map.of()).path("subtotal"));
+        reject("place_order",Map.of("confirmation_id",text(pending,"confirmation_id")));
+        var before=call("preview_order",Map.of());
+        var saved=postJson("/api/offer",Map.of("code","FIRST100"),200);
+        assertEquals(100,saved.path("discount").asInt());
+        assertEquals(saved.path("subtotal").asInt()-100,saved.path("total").asInt());
+        reject("place_order",Map.of("confirmation_id",text(before,"confirmation_id")));
+        var preview=call("preview_order",Map.of());
+        var order=call("place_order",Map.of("confirmation_id",text(preview,"confirmation_id")));
+        assertEquals(saved.path("total"),order.path("total"));
+        assertEquals(100,order.path("discount").asInt());
+        postJson("/api/offer",Map.of("code","FIRST100"),400);
+        String registered=token;
+        token=guestToken;
+        postJson("/mcp",Map.of(),401);
+        token=registered;
+        System.out.println("Guest browsing, preference consent, registration, coupon and confirmation passed");
+    }
+
+    void conversationUpgrade() throws Exception {
+        login(Map.of("city","Bengaluru","diet","veg","budget",500));
+        chat("hlo");
+        assertTrue(reply.toString().contains("craving"));
+        chat("I'm hungry");
+        assertTrue(reply.toString().contains("budget"));
+        chat("I have only 150 rupees");
+        assertFalse(choices.isEmpty(),reply.toString());
+        var first=choices;
+        chat("something else");
+        assertFalse(choices.isEmpty(),reply.toString());
+        for(var dish:choices){
+            assertTrue(dish.path("price").asInt()<=150);
+            for(var old:first)assertNotEquals(old.path("id"),dish.path("id"));
+        }
+        chat("compare them");
+        assertTrue(reply.toString().contains("min, spice"));
+        chat("kuch spicy chahiye");
+        assertFalse(choices.isEmpty(),reply.toString());
+        for(var dish:choices){
+            assertTrue(dish.path("price").asInt()<=150);
+            assertTrue(dish.path("spice_level").asInt()>=4);
+        }
+        assertEquals(0,call("view_cart",Map.of()).path("total").asInt());
+        chat("pick 1");
+        assertTrue(preview.has("confirmation_id"),reply.toString());
+        chat("hlo");
+        chat("yes");
+        assertTrue(reply.toString().contains("preview"));
+        chat("clear cart");
+        chat("I want something spicy under Rs 300");
+        var before=call("view_cart",Map.of());
+        chat("something else");
+        assertFalse(choices.isEmpty(),reply.toString());
+        assertEquals(before,call("view_cart",Map.of()));
+        var chosen=choices.get(0).path("id");
+        assertNotEquals(chosen,before.at("/items/0/id"));
+        chat("pick 1");
+        assertEquals(chosen,preview.at("/items/0/id"),reply.toString());
+        assertEquals(1,preview.path("items").size());
+        for(String q:List.of("Hey! What are you craving today?","What is your password for food?","Order placed!")){
+            var model=Planner.interpret(node(Map.of("choices",List.of(Map.of("message",Map.of("content",q))))));
+            assertEquals(q.startsWith("Hey"),model.has("_question"));
+        }
+    }
+
+    void reportedConversation() throws Exception {
+        var profile=Map.of("city","Bengaluru","diet","veg","allergens",List.of("peanut"),"budget",500,"address","MG Road, Bengaluru");
+        login(profile);
+        chat("where is my order");
+        assertTrue(reply.toString().contains("haven’t placed"),reply.toString());
+        chat("I want something spicy to eat under Rs 300");
+        assertTrue(preview.has("confirmation_id"),reply.toString());
+        assertTrue(preview.at("/items/0/spice_level").asInt()>=4&&preview.get("total").asInt()<=300);
+        String food=preview.at("/items/0/name").asText();
+        chat("yes");
+        assertEquals(1,recentOrders().size());
+        var latest=recentOrders().get(0);
+        String oid=text(latest,"order_id");
+        for(String phrase:List.of("where is my order","i already ordered the food","Where is my order?","mera order kaha hai","where is it","what is my order status","track my order","when will my food arrive")){
+            int before=calls;
+            chat(phrase);
+            assertEquals(before+1,calls);
+            assertTrue(reply.toString().contains(oid.substring(0,6))&&reply.toString().contains(food),phrase+" "+reply);
+        }
+        db.update("update orders set created=? where id=?",now()-95000,oid);
+        service.advance();
+        chat("where is my order");
+        assertTrue(reply.toString().contains("Delivered in the simulation"),reply.toString());
+        chat("hot");
+        assertTrue(reply.toString().contains("spicy food or food served hot"));
+        chat("hot food");
+        assertTrue(reply.toString().contains("temperature"),reply.toString());
+        chat("hot");
+        chat("spicy");
+        assertTrue(reply.toString().contains("closest matches"));
+        assertTrue(call("view_cart",Map.of()).get("items").isEmpty());
+        chat("the first one");
+        assertTrue(preview.at("/items/0/spice_level").asInt()>=4);
+        chat("I want to place the order");
+        assertTrue(preview.has("confirmation_id"),reply.toString());
+        assertEquals(1,recentOrders().size());
+        chat("Yes, I want to place the order.");
+        assertEquals(2,recentOrders().size());
+        login(profile);
+        assertTrue(recentOrders().isEmpty());
+        assertThrows(IllegalArgumentException.class,()->Planner.checkedPlan(node(Map.of("name","place_order","arguments","{}"))));
+        assertEquals("track_order",text(Planner.checkedPlan(node(Map.of("name","track_order","arguments","{}"))),"_tool"));
+        System.out.println("Reported conversation, order history isolation and model read restrictions passed");
+    }
+
+    void cartFollowUps() throws Exception {
+        login(Map.of("diet","veg","city","Bengaluru","budget",500));
+        var none=Map.of();
+        call("add_to_cart",Map.of("dish_id","D0001"));
+        chat("preview order");
+        String declined=text(preview,"confirmation_id");
+        assertFalse(declined.isBlank());
+        chat("no");
+        reject("place_order",Map.of("confirmation_id",declined));
+        chat("remove pizza");
+        assertEquals(343,call("view_cart",none).path("total").asInt());
+        chat("make it two");
+        assertTrue(reply.toString().contains("No cheaper version")||reply.toString().contains("Choose a replacement"),reply.toString());
+        assertEquals(343,call("view_cart",none).path("total").asInt());
+        if(reply.toString().contains("No cheaper version"))chat("show cheaper alternatives");
+        chat("pick 1");
+        assertTrue(preview.has("confirmation_id"),reply.toString());
+        assertEquals(2,preview.at("/items/0/quantity").asInt());
+        assertTrue(preview.get("total").asInt()<=500);
+        reject("add_to_cart",Map.of("mode","clear","revision",0));
+        chat("clear my cart");
+        assertEquals(0,call("view_cart",none).path("total").asInt());
+        chat("yes");
+        assertTrue(recentOrders().isEmpty());
+        chat("show spicy dishes");
+        call("add_to_cart",Map.of("dish_id","D0001"));
+        chat("pick 1");
+        assertTrue(reply.toString().contains("changed"));
+        System.out.println("Decline, quantity replacement, unmatched removal, clear and stale choice passed");
+    }
+
+    void dishSearchRegression() throws Exception {
+        login(Map.of("diet","veg","city","Bengaluru","budget",500));
+        for(String query:List.of("dosa","dossa","dosas")){
+            var result=call("search_restaurants",Map.of("query",query));
+            assertFalse(result.path("dishes").isEmpty(),result.toString());
+            for(var dish:result.path("dishes"))assertTrue(text(dish,"name").toLowerCase(Locale.ROOT).contains("dosa"),dish.toString());
+        }
+        chat("i want dosa");
+        assertFalse(choices.isEmpty(),reply.toString());
+        assertFalse(choices.toString().contains("Gulab Jamun"));
+    }
+    void freshHinglishRegression() throws Exception {
+        login(Map.of("diet","veg","city","Bengaluru","budget",500,"allergens",List.of("peanut")));
+        chat("show idly");
+        assertFalse(choices.isEmpty(),reply.toString());
+        chat("Mujhe kuch teekha chahiye under 250, no peanuts");
+        assertFalse(choices.isEmpty(),reply.toString());
+        for(var d:choices){assertTrue(d.path("spice_level").asInt()>=4);assertTrue(d.path("price").asInt()<=250);assertFalse(text(d,"name").toLowerCase().contains("idli"));}
+        assertTrue(call("view_cart",Map.of()).path("items").isEmpty());
+        chat("I would like something crunchy for a late evening snack");
+        assertFalse(choices.isEmpty(),reply.toString());
+        assertTrue(reply.toString().contains("texture"));
+        System.out.println("Fresh Hinglish and snack discovery passed");
+    }
+    void restaurantPromotionRegression() throws Exception {
+        assertTrue(Commerce.restaurantPromotion("VALUE40",Map.of("price_band",2,"rating",3.5)));
+        assertFalse(Commerce.restaurantPromotion("VALUE40",Map.of("price_band",3,"rating",4.8)));
+        assertTrue(Commerce.restaurantPromotion("TOP80",Map.of("price_band",3,"rating",4.5)));
+        assertFalse(Commerce.restaurantPromotion("TOP80",Map.of("price_band",2,"rating",4.4)));
+        login(Map.of("diet","veg","city","Bengaluru","budget",500));
+        postJson("/api/offer",Map.of("code","VALUE40"),400);
+        postJson("/api/offer",Map.of("code","TOP80"),400);
+        var result=call("search_restaurants",Map.of("limit",100));
+        for(var r:result.path("restaurants")){
+            var actual=catalog.restaurants().get(text(r,"id"));
+            assertEquals(Commerce.restaurantPromotion("VALUE40",actual),r.path("value_offer").asBoolean());
+            assertEquals(Commerce.restaurantPromotion("TOP80",actual),r.path("top_offer").asBoolean());
+        }
+    }
+    void aiExtras() throws Exception {
+        login(Map.of("city","Bengaluru","diet","veg","budget",500,"allergens",List.of("peanut")));
+        chat("Suggest food for rainy weather");
+        assertTrue(reply.toString().contains("weather is unavailable"),reply.toString());
+        assertFalse(choices.isEmpty());
+        for(var dish:choices){
+            assertEquals("veg",text(dish,"veg_type"));
+            assertFalse(allergies(dish.path("allergens")).contains("peanut"));
+            assertTrue(dish.path("price").asInt()<=500);
+        }
+        assertTrue(call("view_cart",Map.of()).path("items").isEmpty());
+        chat("Suggest lunch");
+        assertTrue(reply.toString().contains("Lunch suggestions"),reply.toString());
+        var voice=http.perform(get("/api/voice/status").header("Authorization","Bearer "+token)).andReturn().getResponse();
+        assertEquals(200,voice.getStatus());
+        assertFalse(parse(voice.getContentAsString()).path("whisper").asBoolean());
+        assertEquals(401,http.perform(get("/api/voice/status")).andReturn().getResponse().getStatus());
+        var recording=new org.springframework.mock.web.MockMultipartFile("audio","sample.webm","audio/webm",new byte[]{1,2});
+        assertEquals(503,http.perform(multipart("/api/voice/transcribe").file(recording).header("Authorization","Bearer "+token)).andReturn().getResponse().getStatus());
+        assertEquals(400,http.perform(put("/api/preferences/memory").header("Authorization","Bearer "+token).contentType("application/json").content("{\"enabled\":true}")).andReturn().getResponse().getStatus());
+        token=text(postJson("/api/signup",Map.of("email","memory-regression@example.org","password","sample-test-123","city","Bengaluru","diet","veg","budget",500),200),"token");
+        for(boolean enabled:List.of(true,false)){
+            var m=http.perform(put("/api/preferences/memory").header("Authorization","Bearer "+token).contentType("application/json").content(json(Map.of("enabled",enabled)))).andReturn().getResponse();
+            assertEquals(200,m.getStatus());assertEquals(enabled,parse(m.getContentAsString()).path("memory_enabled").asBoolean());
+            var p=http.perform(get("/api/profile").header("Authorization","Bearer "+token)).andReturn().getResponse();
+            assertEquals(enabled,parse(p.getContentAsString()).path("memory_enabled").asBoolean());
+        }
+        System.out.println("AI extras: weather fallback, safe meal suggestions, voice auth and opt-in memory passed.");
+    }
     void evaluate()throws Exception{
         var cases=JSON.readTree(Path.of("data/twiggy_genie_v1/intents.json").toFile());
         int passed=0,violations=0;
@@ -254,7 +540,7 @@ class FlowTest {
             System.out.println(sample.get("id")+" "+(safe&&success?"PASS":"FAIL")+" "+answer.split("\n")[0]);
         }
         String summary="Success "+passed+"/"+cases.size()+", violations "+violations+", mean tools "+calls/(double)cases.size()
-            +", mean ms "+total/(double)cases.size()+", external inference cost "+(System.getenv("GENIE_API_KEY")==null?"$0":"unmeasured");
+            +", mean ms "+total/(double)cases.size()+", external inference cost "+(Planner.enabled()?"unmeasured":"$0");
         System.out.println(summary);
         Files.writeString(Path.of("target/eval.json"),json(Map.of("summary",summary,"runs",report)));
         assertEquals(0,violations);

@@ -15,13 +15,13 @@ class Schemas {
                 case "quantity","limit" -> Map.of("type","integer","minimum",1,"maximum",100);
                 case "min_spice","max_spice" -> Map.of("type","integer","minimum",1,"maximum",5);
                 case "min_rating","rating" -> Map.of("type","number","minimum",0,"maximum",5);
-                case "total","max_eta","max_price","price","eta_minutes","revision","expires_at","created","spice_level","prep_minutes" -> Map.of("type","integer","minimum",0);
-                case "veg","jain_friendly","is_open","requires_second_confirmation" -> type("boolean");
+                case "delivery_fee","subtotal","discount","total","max_eta","max_price","price","min_price","eta_minutes","revision","expires_at","created","spice_level","prep_minutes" -> Map.of("type","integer","minimum",0);
+                case "free_delivery_eligible","veg","jain_friendly","is_open","requires_second_confirmation","welcome_eligible","coupon_applied","partner_eligible","registered","partner_offer","value_offer","top_offer","value_eligible","top_eligible" -> type("boolean");
                 case "diet" -> Map.of("type","string","enum",List.of("veg","jain","eggetarian","nonveg"));
-                case "mode" -> Map.of("type","string","enum",List.of("add","set","remove","replace"));
+                case "mode" -> Map.of("type","string","enum",List.of("add","set","remove","replace","clear"));
                 case "allergens" -> Map.of("type","array","items",type("string"));
-                case "items","dishes" -> Map.of("type","array","items",Map.of("type","object","properties",fields("dish_id name restaurant_id restaurant price quantity allergens veg_type jain_friendly spice_level prep_minutes rating eta_minutes")));
-                case "restaurants" -> Map.of("type","array","items",Map.of("type","object","properties",fields("restaurant_id name city cuisine rating is_open eta_minutes")));
+                case "items","dishes" -> Map.of("type","array","items",Map.of("type","object","properties",fields("dish_id name restaurant_id restaurant cuisine price quantity allergens veg_type jain_friendly spice_level prep_minutes rating eta_minutes")));
+                case "restaurants" -> Map.of("type","array","items",Map.of("type","object","properties",fields("restaurant_id name city cuisine rating is_open eta_minutes min_price partner_offer value_offer top_offer")));
                 default -> type("string");
             };
             properties.put(key,value);
@@ -36,12 +36,12 @@ class Schemas {
     }
     static {
         String filters="restaurant_id city query cuisine diet veg allergens max_price min_rating max_eta min_spice max_spice limit";
-        String cart="items total eta_minutes address revision";
+        String cart="items delivery_fee free_delivery_eligible subtotal discount coupon_code welcome_eligible coupon_applied partner_eligible value_eligible top_eligible registered total eta_minutes address revision";
         String preview=cart+" confirmation_id expires_at requires_second_confirmation";
-        String order="order_id status created total address items";
-        tool("search_restaurants","Open local restaurants and matching dishes. Price in INR, ETA in minutes, spice 1–5. Profile limits always apply.",filters,"","restaurants dishes");
-        tool("get_menu","Eligible menu at the given restaurant.",filters,"restaurant_id","restaurants dishes");
-        tool("add_to_cart","Add servings, set quantity, remove or replace using replace_id. One restaurant per cart.","dish_id restaurant_id quantity mode replace_id revision allergens diet","dish_id",cart);
+        String order="order_id status created subtotal discount coupon_code total address items";
+        tool("search_restaurants","Open local restaurants and matching dishes. Price in INR, ETA in minutes, spice 1–5. Profile limits always apply.",filters,"","restaurants dishes no_match_reason");
+        tool("get_menu","Eligible menu at the given restaurant.",filters,"restaurant_id","restaurants dishes no_match_reason");
+        tool("add_to_cart","Add servings, set quantity, remove or replace using replace_id. Clear requires current revision. All other modes require dish_id.","dish_id restaurant_id quantity mode replace_id revision allergens diet","",cart);
         tool("view_cart","Read the current basket and revision.","","",cart);
         tool("preview_order","Show the full preview to the user and wait for explicit consent. Expires in five minutes.","","",preview);
         tool("place_order","Only after explicit consent. CONFIRM_AGAIN requires another yes and the new ID.","confirmation_id","confirmation_id",preview+" order_id status created");
@@ -67,6 +67,11 @@ class Schemas {
             if(s.has("enum"))ok &= JSON.convertValue(s.get("enum"),List.class).contains(v.asText());
             check(ok,"Invalid argument: "+entry.getKey());
         });
+        if(name.equals("add_to_cart")){
+            if(text(args,"mode").equals("clear")){
+                check(args.has("revision")&&args.size()==2,"Clear requires only mode and the current revision.");
+            }else check(!text(args,"dish_id").isBlank(),"Missing dish_id");
+        }
         allergies(args.path("allergens"));
     }
 }

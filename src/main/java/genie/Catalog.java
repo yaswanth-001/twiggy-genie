@@ -53,11 +53,13 @@ class Catalog implements ApplicationRunner {
             default -> false;
         };
     }
-    static int travel(Map<String,Object> p,Map<String,Object> r){
+    static double distanceKm(Map<String,Object> p,Map<String,Object> r){
         double a=Math.toRadians(decimal(p,"lat")),b=Math.toRadians(decimal(r,"lat"));
         double dl=Math.toRadians(decimal(p,"lng")-decimal(r,"lng"));
         double h=Math.pow(Math.sin((a-b)/2),2)+Math.cos(a)*Math.cos(b)*Math.pow(Math.sin(dl/2),2);
-        return (int)Math.ceil(2*6371*Math.asin(Math.sqrt(h))*60/25);
+        return 2*6371*Math.asin(Math.min(1,Math.sqrt(h)));
+    }
+    static int travel(Map<String,Object> p,Map<String,Object> r){return (int)Math.ceil(distanceKm(p,r)*60/25);
     }
     Map<String,Object> item(String id,Map<String,Object> p,JsonNode filters){
         var d=dishes.get(id);
@@ -74,11 +76,52 @@ class Catalog implements ApplicationRunner {
         var result=new LinkedHashMap<>(d);
         result.put("dish_id",id);
         result.put("restaurant",r.get("name"));
+        result.put("cuisine",r.get("cuisine"));
         result.put("eta_minutes",num(d,"prep_minutes")+travel(p,r));
         return result;
     }
+    static String searchText(String text){
+        return text.toLowerCase(Locale.ROOT).strip().replaceAll("\\bdossas?\\b","dosa")
+            .replaceAll("\\bdosas\\b","dosa").replaceAll("\\b(?:idlys?|idlis|idlies|idliy)\\b","idli")
+            .replaceAll("\\b(?:biriyanis?|briyanis?|biryanis)\\b","biryani")
+            .replaceAll("\\beggs\\b","egg").replaceAll("\\s+"," ");
+    }
+    String noMatch(Map<String,Object> p,JsonNode a,String q,boolean foodQuery){
+        if(q.isBlank()&&!text(a,"cuisine").isBlank()){q=searchText(text(a,"cuisine"));foodQuery=false;}
+        
+        Set<String> causes=new LinkedHashSet<>();
+        boolean local=false, elsewhere=false, dietCompatible=false; Set<String> availableCities=new TreeSet<>();
+        for(var d:dishes.values()){
+            var r=restaurants.get(d.get("restaurant_id"));
+            if(!searchText(d.get("name").toString()).contains(q) && (foodQuery||!searchText(r.get("name").toString()).contains(q)&&!searchText(r.get("cuisine").toString()).contains(q)))continue;
+            elsewhere=true;availableCities.add(r.get("city").toString());
+            if(!p.get("city").equals(r.get("city")))continue;
+            local=true;
+            if(!text(a,"restaurant_id").isBlank()&&!text(a,"restaurant_id").equals(r.get("id"))){causes.add("selected restaurant");continue;}
+            Set<String> avoid=allergies(a.path("allergens"));avoid.addAll(split(p.get("allergens")));
+            Set<String> conflicts=new TreeSet<>(avoid);conflicts.retainAll((Collection<?>)d.get("allergens"));
+            if("egg".equals(d.get("veg_type"))&&avoid.contains("egg"))conflicts.add("egg");
+            if(!conflicts.isEmpty())causes.add("allergen restriction ("+String.join(", ",conflicts)+")");
+            if(!diet((String)p.get("diet"),d)||!diet(text(a,"diet"),d)||a.path("veg").asBoolean()&&!diet("veg",d))causes.add("dietary preference");else dietCompatible=true;
+            if(!Boolean.TRUE.equals(r.get("is_open")))causes.add("restaurant closed");
+            if(num(d,"price")>Math.min(num(p,"budget"),a.path("max_price").asInt(Integer.MAX_VALUE)))causes.add("price limit");
+            if(num(d,"prep_minutes")+travel(p,r)>a.path("max_eta").asInt(999))causes.add("delivery time limit");
+            if(num(d,"spice_level")<a.path("min_spice").asInt()||num(d,"spice_level")>a.path("max_spice").asInt(5))causes.add("spice preference");
+            if(decimal(r,"rating")<a.path("min_rating").asDouble())causes.add("rating filter");
+            if(!r.get("cuisine").toString().toLowerCase().contains(text(a,"cuisine").toLowerCase()))causes.add("cuisine filter");
+        }
+        if(!local)return elsewhere?"Not listed in "+p.get("city")+". The supplied catalogue lists it in "+String.join(", ",availableCities)+" (not deliverable to your current city).":"Not listed in the supplied catalogue.";
+        String dietExplanation=!dietCompatible&&causes.contains("dietary preference")?" Your saved diet is "+switch((String)p.get("diet")){case "veg"->"vegetarian";case "jain"->"Jain";case "eggetarian"->"eggetarian";default->"non-vegetarian";}+"; I cannot change it automatically.":"";
+        return causes.isEmpty()?"No dishes match the selected filters.":"Catalogue matches are excluded by: "+String.join("; ",causes)+"."+dietExplanation;
+    }
+    static int dishRank(String title,String q){
+        String base=title.replaceFirst("\\s*\\([^)]*\\)$","").strip();
+        return base.equals(q)?0:base.startsWith(q+" ")?1:2;
+    }
     Map<String,Object> find(Map<String,Object> p,JsonNode a,boolean menu){
-        String rid=text(a,"restaurant_id"),q=text(a,"query").toLowerCase();
+        String rid=text(a,"restaurant_id"),q=searchText(text(a,"query"));
+        // A known dish name always searches dish titles, even when the same word appears in a restaurant name.
+        boolean foodQuery=!q.isBlank()&&dishes.values().stream().anyMatch(d->searchText(d.get("name").toString()).contains(q));
         if(menu)check(restaurants.containsKey(rid),"Unknown restaurant.");
         List<Map<String,Object>> matches=new ArrayList<>();
         int max=Math.min(num(p,"budget"),a.path("max_price").asInt(Integer.MAX_VALUE));
@@ -90,14 +133,16 @@ class Catalog implements ApplicationRunner {
             for(var d:dishes.values()){
                 if(!r.get("id").equals(d.get("restaurant_id")) || num(d,"price")>max
                     || num(d,"spice_level")<a.path("min_spice").asInt() || num(d,"spice_level")>a.path("max_spice").asInt(5)
-                    || !(d.get("name")+" "+r.get("name")+" "+r.get("cuisine")).toLowerCase().contains(q))continue;
+                    || !(q.isEmpty() || searchText(d.get("name").toString()).contains(q)
+                        || !foodQuery && (searchText(r.get("name").toString()).contains(q)
+                            || searchText(r.get("cuisine").toString()).contains(q))))continue;
                 try{
                     var dish=item((String)d.get("id"),p,a);
                     if(num(dish,"eta_minutes")<=a.path("max_eta").asInt(999))matches.add(dish);
                 }catch(IllegalArgumentException ignored){ /* incompatible dish */ }
             }
         }
-        matches.sort(Comparator.<Map<String,Object>>comparingDouble(d->-decimal(d,"rating")).thenComparingInt(d->num(d,"price")));
+        matches.sort(Comparator.<Map<String,Object>>comparingInt(d->foodQuery?dishRank(searchText(d.get("name").toString()),q):0).thenComparingDouble(d->-decimal(d,"rating")).thenComparingInt(d->num(d,"price")));
         List<Map<String,Object>> found=new ArrayList<>();
         Set<Object> seen=new HashSet<>();
         for(var d:matches)if(seen.add(d.get("restaurant_id"))){
@@ -105,8 +150,13 @@ class Catalog implements ApplicationRunner {
             r.put("restaurant_id",r.get("id"));
             r.put("eta_minutes",d.get("eta_minutes"));
             r.put("best_match",d);
+            r.put("partner_offer",Commerce.partner(r));
+            r.put("value_offer",Commerce.restaurantPromotion("VALUE40",r));
+            r.put("top_offer",Commerce.restaurantPromotion("TOP80",r));
+            r.put("min_price",matches.stream().filter(item->r.get("id").equals(item.get("restaurant_id"))).mapToInt(item->num(item,"price")).min().orElse(num(d,"price")));
             found.add(r);
         }
-        return Map.of("restaurants",found,"dishes",matches.stream().limit(a.path("limit").asInt(menu?25:30)).toList());
+        return Map.of("restaurants",found,"dishes",matches.stream().limit(a.path("limit").asInt(menu?25:30)).toList(),
+            "no_match_reason",matches.isEmpty()?noMatch(p,a,q,foodQuery):"");
     }
 }

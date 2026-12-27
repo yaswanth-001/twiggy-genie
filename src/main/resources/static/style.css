@@ -83,3 +83,169 @@ button[aria-pressed=true]{background:#ffe6d8;color:#a9340c;border-color:#ffb691}
  .welcome p{font-size:14px}.empty{padding:7px}.empty svg{display:none}.profile svg{display:none}
 }
 @media(max-width:390px){.location svg:last-child,.brand span{display:none}.modal{padding:18px}}
+
+.views,.filters,.receiptTop{display:flex;align-items:center;gap:8px}
+.views{padding:14px 5%;border-bottom:1px solid var(--line)}
+.views button,.filters button,.filters select,.filters input,.dish button{padding:9px 14px;font-size:14px;border-radius:16px}
+.views button:last-child,.receiptTop strong{margin-left:auto}
+.views button[aria-current],.dish button{background:#fff0e5;color:#af370e}
+.receipt{border:1px solid #d0e4d4;background:#f1f8f2;color:#275438;border-radius:18px;padding:18px;margin:18px 0;font-size:15px}
+.receipt small{margin:6px 0;color:#466652}
+.steps{display:flex;list-style:none;padding:0;gap:4px;margin:15px 0 10px}
+.steps li{flex:1;min-width:0;text-align:center;border-top:4px solid #d4dfd6;padding-top:7px;color:#626e66;font-size:12px}
+.steps .reached{border-color:#387749;color:#225d35;font-weight:600}
+.listView{padding:24px 5%;overflow-y:auto;flex:1}
+.menuGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:14px;margin-top:18px}
+.dish{display:flex;flex-direction:column;gap:4px;padding:18px;border:1px solid var(--line);border-radius:16px}
+.dish strong{font-size:17px}.dish small{margin:0 0 4px}.dish button{margin-top:auto;align-self:flex-start}
+.filters{flex-wrap:wrap}.filters input{flex:1;min-width:125px}.filters input,.filters select,.filters button{border:1px solid var(--line);background:white}
+.filters button[aria-pressed=true]{background:#ffede3}
+@media(max-height:800px){.bowl{width:135px}.welcome h1{font-size:42px}.suggestions{margin-top:12px}.history{padding-top:10px}}
+@media(max-width:540px){.views{padding:10px 6px;gap:0}.views button{font-size:12px;gap:3px;padding:8px 6px}.steps li{font-size:10px}.receipt{padding:12px}.views button:last-child svg{display:none}.filters select{max-width:134px}.filters input{width:100%;flex-basis:100%}}
+
+.connection{margin-top:12px;font-size:13px;color:#594537}
+.connection summary{font-weight:600}
+.connection ul{columns:2;padding:0;list-style:none;font:11px/1.8 monospace;overflow-wrap:anywhere}
+.connection .link{padding:5px;margin:0}
+.trace div small{margin:0 0 5px 14px;font:12px/1.5 system-ui}
+.accountActions{display:flex;align-items:center;gap:8px}.registerButton{background:#fff0e5;color:#a93612}
+.views{flex-wrap:wrap}.views button:last-child{margin-left:0}
+.welcomeOffer{position:relative;border:1px solid #f1c9a9;border-radius:20px;background:#fff2e5;padding:24px;color:#9b350f;margin:18px 0;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.welcomeOffer strong{font-size:24px;line-height:1.2}.welcomeOffer small{color:#875235;margin:0}.welcomeOffer button{border:1px solid #dfad8e;border-radius:10px;padding:9px 12px;background:#fff9f3;color:#9b350f}
+.welcomeOffer.compact{margin:0 auto 12px;padding:12px 16px;gap:3px;max-width:480px;text-align:left;width:100%;display:grid;grid-template-columns:1fr auto;align-items:center}
+.welcomeOffer.compact strong{font-size:17px}.welcomeOffer.compact small{grid-column:1}.welcomeOffer.compact button{grid-column:2;grid-row:1/3;font-size:12px}
+.authPage{background:#fbf9f5;z-index:100}.authPage .modal{max-width:460px;border:1px solid var(--line);box-shadow:0 18px 65px #8d4a2019}.authBrand{color:var(--orange);font-weight:800;font-size:19px;margin-bottom:14px}.authPage .modal p{color:var(--muted);font-size:14px;margin-bottom:12px}
+.preferenceCard{background:#fffaf4;border:1px solid #edd8c2;border-radius:18px;padding:18px;margin:16px 0;display:grid;gap:12px}.preferenceCard label{display:grid;gap:4px;font-weight:600;font-size:14px}.preferenceCard select,.preferenceCard input[type=number]{border:1px solid var(--line);border-radius:9px;background:white;padding:8px;width:100%}.preferenceCard p{color:var(--muted)}.preferenceCard .checkConsent{display:flex;align-items:flex-start;font-weight:500;gap:8px}.preferenceCard input[type=checkbox]{width:auto;margin-top:4px}.preferenceCard .primary{width:auto;padding:10px 16px}.allergenChoices button[aria-pressed=true]{background:#fce5d4;border-color:#df926c;color:#a3340c}
+.browseHeading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.browseHeading button{border:1px solid var(--line);padding:9px 14px;border-radius:12px;white-space:nowrap}
+.restaurantIcon{width:38px;height:38px;background:#fff0e5;color:#aa451e;display:grid;place-items:center;border-radius:12px;margin-bottom:7px}.restaurantCard{min-height:174px}
+.basketOffer{margin:12px 0;padding:12px;background:#fff4ea;border:1px solid #efcfaf;border-radius:12px;display:grid;gap:3px;color:#994015}.basketOffer small{color:#85583f;margin:0}.basketOffer .link{margin:0;padding:6px;justify-self:start}.discountSummary{display:grid;grid-template-columns:1fr auto;row-gap:5px;color:#397044;font-size:14px;margin:10px 0}.notice{background:#f0f6ec;padding:8px 12px;color:#3c633c;border-radius:10px;font-size:13px}.offerHint{color:#a54918;font-weight:600}
+@media(max-width:580px){header{flex-wrap:wrap;height:auto;padding:10px 0;gap:7px}.brand{font-size:20px}.accountActions{gap:4px}.accountActions .profile{padding:7px 10px;font-size:12px}.welcomeOffer.compact{padding:9px}.welcomeOffer.compact strong{font-size:14px}.views{justify-content:flex-start}.views button{font-size:12px}.preferenceCard .fields{grid-template-columns:1fr}.browseHeading{flex-wrap:wrap}}
+/* Typography and navigation */
+:root{font-family:"Segoe UI Variable Text","Segoe UI",Inter,Arial,sans-serif;font-size:15px;line-height:1.55;--ink:#252321;--muted:#665f59;--orange:#be431c;--line:#e7e2de;--paper:#f8f7f4}
+button,input,select{font-family:inherit}
+header,main{width:min(1440px,95%)}
+header{height:76px}
+.brandHome{justify-content:flex-start;padding:0;font-size:25px;font-weight:750;letter-spacing:-.9px;white-space:nowrap;gap:3px}
+.brandHome:hover:not(:disabled){background:transparent}
+.brandHome span{margin-right:5px}
+main{height:calc(100dvh - 94px);min-height:610px;gap:18px}
+section,aside{border-radius:20px}
+h1,h2,h3{font-family:inherit;line-height:1.2;letter-spacing:-.035em;font-weight:700}
+h1{font-size:clamp(30px,3.3vw,48px);font-weight:720;max-width:560px;margin:14px auto 0;letter-spacing:-1.5px;line-height:1.13}
+h1 em{font-style:normal;color:var(--orange)}
+h2{font-size:24px;letter-spacing:-.7px}
+h3{font-size:17px;letter-spacing:-.25px}
+.welcome{padding:8px 0 20px;margin:0 auto}
+.welcome .bowl{width:clamp(84px,15vh,142px);margin:8px 0 0}
+.welcome p{margin:12px 0 14px;font-size:16px}
+.welcomeOffer.compact{position:static;margin:0 auto 14px;border-radius:14px;padding:13px 16px;max-width:550px}
+.welcomeOffer.compact strong{font-size:17px}
+.history{padding:18px 5% 8px}
+.views{padding:12px 18px;gap:5px;flex-wrap:wrap}
+.views button{font-size:14px;font-weight:600;border-radius:9px;white-space:nowrap}
+.views button:last-child{margin-left:auto}
+.pageBack{display:flex;align-items:center;gap:8px;padding:12px 24px 0;color:var(--muted);font-size:13px}
+.pageBack button{padding:6px 9px 6px 0;color:var(--orange);font-size:13px;border-radius:6px}
+.pageBack>span{display:flex;align-items:center;gap:4px}
+.pageBack svg{width:15px;height:15px}
+.backAuth{display:flex;justify-content:flex-start;padding:6px 0;color:var(--orange);margin-bottom:18px}
+.authPage .modal{max-width:440px;border-radius:19px}
+.authPage h2{font-size:27px}
+.authPage p{font-size:14px;line-height:1.5}
+.composer{padding:10px 5% 13px;display:grid;justify-items:stretch;gap:4px}
+.composer form{border-radius:13px;gap:4px;padding:6px 9px}
+.composer .preferenceLink{width:auto;height:auto;border-radius:8px;font-size:13px;margin:0;justify-self:center;padding:5px 10px;line-height:1.25}
+.composer small{margin:0;font-size:11px}
+.compactComposer{border-top:1px solid var(--line);background:#fff;padding:9px 4% 10px}
+.composer input{font-size:15px}
+.composer button.send{width:38px;height:38px}
+aside{padding:22px;min-width:300px;width:31%}
+.prefs{margin:12px 0;padding:10px 12px;font-size:13px}
+.empty{padding:16px 0}.empty svg{font-size:58px;margin-bottom:10px}
+.choice{padding:12px 15px;line-height:1.4;font-size:15px;gap:12px}
+.choice small{font-size:12px;font-weight:400;margin-top:4px}
+.answer{font-size:15px;line-height:1.6}
+.offerHint{display:flex;font-size:12px;color:#a64c22;padding:5px 0;gap:6px}
+.offerCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px;margin:18px 0}
+.offerTile{padding:18px;border-radius:16px;border:1px solid #eaddd2;background:linear-gradient(150deg,#fff4e9,#fff 70%);margin:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.offerTile.chosenOffer{border-color:#ca7949;box-shadow:0 0 0 1px #ca7949}
+.offerTitle{display:flex;align-items:center;width:100%;gap:7px;color:#a64a22;font-weight:650;font-size:13px}
+.offerTitle small{margin:0 0 0 auto;background:#e7f1e4;border-radius:6px;padding:3px 5px;color:#345c34}
+.offerTile>strong{font-size:29px;color:#963810;letter-spacing:-1px;line-height:1.15}
+.offerTile small{margin:0;font-size:12px}
+.offerTile p{font-size:13px;margin:5px 0 12px}
+.offerBottom{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;border-top:1px dashed #e5cbb6;padding-top:12px}
+.offerBottom code{font:600 12px/1.3 inherit;letter-spacing:.6px;color:#93451e}
+.offerBottom button{border:1px solid #e1b69a;background:#fff7ef;border-radius:9px;font-size:12px;padding:8px;color:#943b14}
+.partnerTag{font-size:11px;color:#9b4919;background:#fff0dd;border:1px solid #f3d8b8;border-radius:7px;padding:4px 7px;align-self:flex-start}
+.dish{border-radius:15px;background:white;gap:7px}.dish strong{font-size:17px;line-height:1.3}
+.dish button{border:1px solid #edc3aa;border-radius:9px;margin-top:auto}
+.restaurantCard{min-height:175px}
+.checkoutView{max-width:800px;width:100%;margin:0 auto}
+.checkoutLine{padding:16px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center}
+.checkoutLine .count{display:flex;gap:8px;align-items:center;margin:0}
+.checkoutLine .count button{padding:6px}
+.checkoutPanel{padding:17px 0;border-bottom:1px solid var(--line);display:grid;gap:9px}
+.checkoutPanel>div{display:flex;align-items:center;justify-content:space-between}
+.checkoutPanel .saving{color:#287144}
+.checkoutPanel .finalBill{font-size:19px;font-weight:700}
+.checkoutPanel p{margin:0}
+.checkoutPanel button{color:var(--orange);justify-self:start;padding:4px 0}
+.emptyCart{text-align:center;padding:30px}.emptyCart>svg{font-size:42px;color:var(--orange)}.emptyCart .primary{margin-top:18px;max-width:260px}
+.adminForm{display:grid;gap:12px;max-width:400px}.adminForm label{display:grid;gap:5px;font-weight:600}.adminForm input{padding:10px;border:1px solid var(--line);border-radius:9px}
+@media(max-width:900px){main{height:auto;flex-direction:column;min-height:0;padding-bottom:16px}.conversation{height:calc(100dvh - 90px);min-height:550px;flex:none}.brandHome{font-size:19px}header{height:auto;min-height:70px}.views button{font-size:12px;padding:8px}.views button:last-child{margin-left:0}.pageBack{padding-left:18px}.welcome .bowl{width:106px}.welcomeOffer.compact{margin-bottom:8px}.welcome h1{font-size:35px}.welcome p{font-size:14px}aside{width:100%;min-width:0}.composer .preferenceLink{font-size:12px}}
+@media(max-width:480px){header{gap:5px;flex-wrap:wrap}.accountActions .profile,.location{padding:7px 9px;font-size:11px}.brandHome{font-size:18px}.views{padding:8px;gap:3px}.views button{font-size:12px;padding:6px 8px}.history{padding:12px 4% 5px}.welcome h1{font-size:31px;letter-spacing:-.8px}.welcomeOffer.compact strong{font-size:14px}.welcomeOffer.compact small{font-size:11px}.welcomeOffer.compact button{padding:7px}.checkoutLine{grid-template-columns:1fr auto;gap:4px 10px}.checkoutLine>b{grid-column:2}.checkoutLine .count{grid-column:2}.choice{font-size:14px}}
+
+.foodPhoto{width:100%;aspect-ratio:1.65;background-color:#f3e5d5;background-image:url('/food-photos.png');background-size:300% 300%;background-repeat:no-repeat;border-radius:12px;border:1px solid #eee2d5;margin-bottom:6px}
+.restaurantCard .foodPhoto{aspect-ratio:1.8}
+
+body{background:radial-gradient(ellipse at 0% 0%,#fff0da 0%,transparent 33%),radial-gradient(ellipse at 100% 0%,#f4e8d9 0%,transparent 42%),#f8f7f3}
+.storefront .browseHeading h2{font-size:clamp(23px,2.2vw,32px);letter-spacing:-.7px}
+.categoryStrip{display:flex;gap:12px;overflow-x:auto;padding:9px 0 15px;scrollbar-width:thin}
+.categoryStrip button{display:grid;gap:5px;flex:0 0 87px;border:1px solid #eee3d6;border-radius:14px;padding:7px;background:white;text-align:center;font-size:11px;font-weight:650}
+.categoryStrip .foodPhoto{aspect-ratio:1;min-height:65px;margin:0;border-radius:10px}
+.categoryStrip .selectedCategory{border:2px solid #c55b25;background:#fff2e3}
+.browseSearch{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #e6dcd0;border-radius:13px;padding:10px 13px;color:#a05229}
+.browseSearch input{width:100%;min-width:0;border:0;background:none;outline:0;padding:5px 0}
+.browseSearch select,.quickFilters select{font:inherit;font-size:12px;background:#fff;border:1px solid #e3d9cb;border-radius:8px;padding:8px;color:#453427}
+.quickFilters{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+.quickFilters button{display:flex;align-items:center;gap:5px;border:1px solid #e4d8c9;background:white;border-radius:999px;padding:8px 11px;font-size:12px}
+.quickFilters button[aria-pressed=true]{background:#fff0df;border-color:#cb7a4a;color:#a84c20}
+.resultsCaption{color:#766d63;font-size:12px;margin:14px 0 9px}
+.restaurantPhoto{width:100%;aspect-ratio:1.75;background-image:url('/restaurant-photos.png');background-size:300% auto;background-repeat:no-repeat;background-color:#e8d8c3;border-radius:13px}
+.restaurantImageWrap{position:relative}.restaurantCard .restaurantOpen{padding:0;background:none;border:0;display:block;width:100%;margin:0;cursor:pointer}
+.restaurantCard .favoriteButton{position:absolute;top:9px;right:9px;background:white;border:1px solid #ede2d5;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;color:#884623;padding:0}
+.favoriteButton[aria-pressed=true] svg{fill:#c85d38;stroke:#c85d38}
+.restaurantTitle{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.restaurantTitle>span{display:flex;align-items:center;gap:3px;white-space:nowrap;background:#e9f2e7;color:#37613a;border-radius:6px;padding:3px 6px;font-size:12px}
+.restaurantDealTags{display:flex;flex-wrap:wrap;gap:4px;min-height:20px}
+.restaurantHero{border:1px solid #eaded1;background:white;border-radius:19px;overflow:hidden;margin:0 0 14px}
+.restaurantHero .restaurantPhoto{aspect-ratio:2.6;border-radius:0}
+.restaurantInfo{padding:16px 18px}.restaurantInfo .browseHeading{margin:0}
+.restaurantFacts{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.restaurantFacts span{display:flex;align-items:center;gap:5px;padding:5px 9px;background:#edf1e7;color:#476441;border-radius:6px;font-size:12px}
+.restaurantDeals{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px;margin:10px 0 16px}
+.restaurantDeals article{display:grid;gap:4px;border:1px dashed #ddad86;border-radius:12px;background:#fff5e9;padding:11px;color:#a05229}
+.restaurantDeals article button{border:1px solid #eac6a4;border-radius:8px;background:white;color:#884623;font-size:12px;padding:7px}
+.choice>.foodPhoto{flex:0 0 62px;width:62px;aspect-ratio:1;align-self:center;margin:0;border-radius:9px}
+@media(max-width:520px){.browseSearch{flex-wrap:wrap}.browseSearch input{flex:1}.browseSearch select{width:100%}.restaurantHero .restaurantPhoto{aspect-ratio:1.9}.choice>.foodPhoto{width:46px;flex-basis:46px}}
+
+.directoryHero{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center;background:linear-gradient(120deg,#fff4e9,#f6f0e3);border:1px solid #efdbc6;border-radius:18px;padding:20px;margin-bottom:16px}.directoryHero h2{margin:6px 0;font-size:clamp(24px,2.3vw,34px);letter-spacing:-.8px}.directoryHero p{margin:0;color:#716052}.modeLabel{color:#a35024;text-transform:uppercase;letter-spacing:.6px;font-size:11px;font-weight:700}.modeSwitch,.detailTabs{display:flex;gap:5px;flex-wrap:wrap}.modeSwitch button,.detailTabs button{border:1px solid #e2d1bf;background:white;color:#53443a;border-radius:10px;padding:9px 12px;font-size:13px}.modeSwitch button[aria-pressed=true],.detailTabs button[aria-pressed=true]{background:#a44923;color:white;border-color:#a44923}.directorySearch{display:flex;align-items:center;gap:9px;border:1px solid #e1d4c7;border-radius:12px;background:white;padding:10px;color:#a35024}.directorySearch input{flex:1;min-width:0;border:none;background:none;outline:0;font-size:14px}.directorySearch button{background:#f5e2cf;padding:7px 12px;border-radius:8px;color:#9c4824}.searchSuggestions{border:1px solid #e9d9c7;border-radius:12px;background:white;margin-top:4px;padding:5px;display:grid;gap:2px}.searchSuggestions button,.similarList button{display:flex;justify-content:space-between;text-align:left;gap:8px;align-items:center;padding:9px;background:#fff;border-radius:8px}.searchSuggestions button:hover,.similarList button:hover{background:#fff4e9}.searchSuggestions small{display:block;font-size:11px;color:#75685b}.activeChip{display:inline-flex;gap:8px;align-items:center;margin:10px 0;background:#fff0de;border:1px solid #e9c4a4;border-radius:20px;padding:7px 12px;color:#a35024}.resultsHeader{display:flex;justify-content:space-between;align-items:center;margin:12px 0;color:#75685b;font-size:13px}.resultsHeader select{background:white;border:1px solid #e4d9c9;border-radius:8px;padding:8px;font:inherit}.cardMeta{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:11px;color:#786b60}.openBadge,.closedBadge{padding:3px 6px;border-radius:5px;font-size:11px;background:#e8f1e3;color:#3d6339}.closedBadge{background:#f5e4df;color:#a64b38}.finePrint{font-size:12px;color:#75685b}.catalogRating{display:flex;align-items:center;gap:3px;white-space:nowrap;background:#e9f2e7;color:#37613a;border-radius:6px;padding:3px 6px;font-size:12px}.detailTabs{margin:8px 0 20px;border-bottom:1px solid #e9ded2;padding-bottom:12px}.restaurantDetails h3{margin-top:20px;font-size:19px}.overviewFacts,.reservationFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:12px 0}.overviewFacts>div{border:1px solid #e5d8cb;border-radius:12px;display:grid;gap:4px;padding:12px;background:white}.overviewFacts span,.overviewFacts small{font-size:12px;color:#75685b}.topDishes{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px}.topDishes button{border:1px solid #e5d8cb;border-radius:12px;background:white;padding:8px;display:grid;gap:3px;text-align:left}.topDishes b{font-size:12px}.topDishes small{color:#a35024}.similarList{display:grid;gap:5px}.reservationPanel,.reviewForm{border:1px solid #e5d8cb;background:#fffaf3;border-radius:16px;padding:16px;display:grid;gap:10px}.reservationPanel h3{margin:0}.reservationFields label,.reviewForm label{display:grid;gap:5px;font-size:12px;font-weight:600}.reservationFields input,.reservationFields select,.reviewForm select,.reviewForm textarea{border:1px solid #ded2c1;border-radius:9px;background:white;padding:10px;width:100%;font:inherit}.slotGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:7px}.slotGrid button{padding:9px;background:white;border:1px solid #e4d5c1;border-radius:8px;display:grid;gap:3px}.slotGrid button small{font-size:10px}.slotGrid button[aria-pressed=true]{border:2px solid #a44923;background:#f9e5d3}.slotGrid button:disabled{opacity:.5;background:#eae6e1}.reviewCard,.bookingHistory article{border:1px solid #e9ded2;background:white;border-radius:12px;padding:12px;margin:8px 0;display:grid;gap:5px}.reviewCard p{margin:4px 0;overflow-wrap:anywhere}.reviewCard small,.bookingHistory small{color:#75685b;font-size:12px}.bookingHistory button{justify-self:start;color:#a44923}.customModal{max-height:90vh;overflow:auto}.customModal .foodPhoto{max-height:150px}.variantList{display:grid;gap:7px}.variantList label{display:flex;align-items:center;gap:7px;border:1px solid #e9ded2;padding:9px;border-radius:8px}.variantList label span{flex:1}.variantList label small{display:block;font-size:11px;color:#75685b}.variantList input{width:auto}.quantityRow{display:flex;justify-content:space-between;align-items:center;gap:8px}.quantityRow input{width:70px}.bookingHistory{margin-top:22px}.restaurantDetails .primary{max-width:100%}.profile .link{font-size:12px}
+@media(max-width:600px){.directoryHero{padding:13px}.directoryHero h2{font-size:24px}.directorySearch button{font-size:12px}.detailTabs button,.modeSwitch button{font-size:12px;padding:8px}.overviewFacts,.reservationFields{grid-template-columns:repeat(2,minmax(0,1fr))}.directoryGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.restaurantCard .restaurantTitle strong{font-size:14px}}
+
+.restaurantHero .largeRestaurantPhoto{height:160px;aspect-ratio:auto;background-size:300% auto}.topKitchenStrip{display:flex;gap:10px;overflow-x:auto;padding:6px 0 12px}.topKitchenStrip button{flex:0 0 144px;display:grid;gap:5px;text-align:left;padding:7px;background:white;border:1px solid #e9dfd1;border-radius:11px}.topKitchenStrip b{font-size:12px}.topKitchenStrip small{font-size:11px;color:#5c674e}.topKitchenStrip .restaurantPhoto{aspect-ratio:1.8}.restaurantDetails .restaurantInfo{padding:13px 16px}
+
+.connectionError{background:#fff2e8;border:1px solid #e3bca2;border-radius:11px;padding:11px;color:#8a431e;margin:8px 0}.connectionError p{margin:0 0 6px;font-size:13px}.connectionError button,.mapToggle{border:1px solid #d6bea8;background:white;border-radius:8px;padding:8px 12px;color:#994b25;font-weight:600}.mapToggle{display:inline-flex;align-items:center;gap:7px;margin:7px 0}.catalogueMap{border:1px solid #e6d8c8;border-radius:12px;padding:10px;margin:10px 0;background:white;display:grid;gap:7px}.mapCanvas{height:220px;position:relative;border-radius:8px;background-color:#eef1e8;background-image:linear-gradient(#dbe2d4 1px,transparent 1px),linear-gradient(90deg,#dbe2d4 1px,transparent 1px);background-size:30px 30px;overflow:hidden}.mapPoint,.mapYou{position:absolute;transform:translate(-50%,-50%);background:#fff;border:1px solid #c56d37;border-radius:50%;padding:4px;color:#a24b27;width:27px;height:27px;display:grid;place-items:center;z-index:1}.mapPoint.selected{background:#a24b27;color:white;z-index:3}.mapYou{background:#dbeafe;border-color:#3375ca;color:#3375ca;z-index:2}.mapSelection{display:flex;justify-content:space-between;align-items:center;gap:8px}.mapSelection small{display:block}.mapSelection button{border:1px solid #d6bea8;border-radius:7px;padding:7px;color:#a24b27}
+
+/* Clear button states and keep content within its own scroll container. */
+.preferenceCard .pills button.primary{background:#a9340c;color:#fff;border:1px solid #a9340c;opacity:1}
+.preferenceCard .pills button.primary:hover:not(:disabled){background:#802407;border-color:#802407;color:#fff}
+.preferenceCard .pills button.primary:disabled{background:#eee7df;color:#544941;border-color:#c9bdb1;opacity:1}
+.preferenceCard .pills button.primary:focus-visible{outline:3px solid #183d62;outline-offset:3px}
+.conversation{min-height:0;overflow:hidden}.history,.conversation>.listView{min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding-bottom:20px}.history>*{flex-shrink:0}.history{padding-bottom:22px}.composer{flex-shrink:0;background:white;position:relative;z-index:1}.neutralFood{background:#f1ece5!important;display:grid;place-items:center;color:#736458}.neutralFood span{font-size:24px}.checkoutOffers{padding:10px;border:1px solid var(--line);border-radius:12px;margin:10px 0}.checkoutOffers summary{font-weight:650;cursor:pointer}.checkoutOffers .compactOffers{grid-template-columns:1fr}.checkoutOffers .offerTile{margin:8px 0}.customModal [role=alert]{background:#fff2ec;padding:10px;border-radius:8px}
+
+.pickerMap{position:relative;height:180px;cursor:crosshair;overflow:hidden}.pickerMap .mapYou{pointer-events:none}.mapCityLabel{position:absolute;left:50%;top:50%;transform:translate(-50%,15px);font-size:12px;pointer-events:none}.deliveryPicker{margin-top:12px}.deliveryPicker .fields{margin-top:8px}
+
+.mapRouteLine{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.mapCanvas .mapPoint,.mapCanvas .mapYou{z-index:1}
+
+.history{overflow-anchor:none;scroll-behavior:auto}.history article{min-width:0;overflow-wrap:anywhere}.composer .jumpLatest{width:auto;height:auto;padding:6px 12px;border-radius:20px;justify-self:center;background:#fff3ea;color:#9d310e;border:1px solid #e9ccb8;font-size:12px}.composer .chatHint{font-size:11px;color:#51463f;margin:0}.composer .jumpLatest:hover{background:#f9e4d3}.history>article:last-of-type{scroll-margin-bottom:18px}
