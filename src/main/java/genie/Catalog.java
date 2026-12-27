@@ -2,8 +2,10 @@ package genie;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.boot.*;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 import java.nio.file.*;
@@ -17,25 +19,15 @@ class Catalog implements ApplicationRunner {
 
     Map<String,Map<String,Object>> dishes(){return dishes;}
     Map<String,Map<String,Object>> restaurants(){return restaurants;}
-    @Transactional
+    @Transactional(rollbackFor=Exception.class,isolation=Isolation.READ_COMMITTED)
     public void run(ApplicationArguments args) throws Exception {
-        if(db.queryForObject("select count(*) from restaurants",Integer.class)==0){
-            var dir=Path.of("data/twiggy_genie_v1");
-            List<Object[]> batch=new ArrayList<>();
-            for(var r:JSON.readTree(dir.resolve("restaurants.json").toFile())){
-                // Only import structured fields. Free-form descriptions never reach tools.
-                batch.add(new Object[]{text(r,"id"),text(r,"name"),text(r,"city"),text(r,"cuisine"),
-                    r.get("lat").asDouble(),r.get("lng").asDouble(),r.get("rating").asDouble(),
-                    text(r,"open_hours"),r.get("is_open").asBoolean(),r.get("price_band").asInt()});
-            }
-            db.batchUpdate("insert into restaurants values(?,?,?,?,?,?,?,?,?,?)",batch);
-            batch.clear();
-            for(var d:JSON.readTree(dir.resolve("dishes.json").toFile())){
-                batch.add(new Object[]{text(d,"id"),text(d,"restaurant_id"),text(d,"name"),text(d,"veg_type"),
-                    d.get("jain_friendly").asBoolean(),d.get("spice_level").asInt(),String.join(",",allergies(d.get("allergens"))),
-                    d.get("price").asInt(),d.get("prep_minutes").asInt(),d.get("rating").asDouble()});
-            }
-            db.batchUpdate("insert into dishes values(?,?,?,?,?,?,?,?,?,?)",batch);
+        if(incompleteSeed()){
+            // Serialize PostgreSQL seeders across JVMs before checking again. The
+            // lock is released by the transaction, including on startup failure.
+            if(Boolean.TRUE.equals(db.execute((ConnectionCallback<Boolean>) c->
+                "PostgreSQL".equals(c.getMetaData().getDatabaseProductName()))))
+                db.execute("lock table restaurants in share row exclusive mode");
+            if(incompleteSeed())seedMissing();
         }
         for(var r:db.queryForList("select * from restaurants order by id"))restaurants.put((String)r.get("id"),r);
         for(var d:db.queryForList("select * from dishes order by id")){
@@ -43,6 +35,32 @@ class Catalog implements ApplicationRunner {
             dishes.put((String)d.get("id"),d);
         }
         check(restaurants.size()==120 && dishes.size()==3000,"Incomplete seed data.");
+    }
+    private boolean incompleteSeed(){
+        return db.queryForObject("select count(*) from restaurants",Integer.class)!=120
+            || db.queryForObject("select count(*) from dishes",Integer.class)!=3000;
+    }
+    private void seedMissing() throws Exception {
+            var dir=Path.of("data/twiggy_genie_v1");
+            List<Object[]> batch=new ArrayList<>();
+            var existingRestaurants=new HashSet<>(db.queryForList("select id from restaurants",String.class));
+            for(var r:JSON.readTree(dir.resolve("restaurants.json").toFile())){
+                if(existingRestaurants.contains(text(r,"id")))continue;
+                // Only import structured fields. Free-form descriptions never reach tools.
+                batch.add(new Object[]{text(r,"id"),text(r,"name"),text(r,"city"),text(r,"cuisine"),
+                    r.get("lat").asDouble(),r.get("lng").asDouble(),r.get("rating").asDouble(),
+                    text(r,"open_hours"),r.get("is_open").asBoolean(),r.get("price_band").asInt()});
+            }
+            if(!batch.isEmpty())db.batchUpdate("insert into restaurants values(?,?,?,?,?,?,?,?,?,?)",batch);
+            batch.clear();
+            var existingDishes=new HashSet<>(db.queryForList("select id from dishes",String.class));
+            for(var d:JSON.readTree(dir.resolve("dishes.json").toFile())){
+                if(existingDishes.contains(text(d,"id")))continue;
+                batch.add(new Object[]{text(d,"id"),text(d,"restaurant_id"),text(d,"name"),text(d,"veg_type"),
+                    d.get("jain_friendly").asBoolean(),d.get("spice_level").asInt(),String.join(",",allergies(d.get("allergens"))),
+                    d.get("price").asInt(),d.get("prep_minutes").asInt(),d.get("rating").asDouble()});
+            }
+            if(!batch.isEmpty())db.batchUpdate("insert into dishes values(?,?,?,?,?,?,?,?,?,?)",batch);
     }
     static boolean diet(String restriction,Map<String,Object> d){
         return switch(restriction){
