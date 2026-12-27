@@ -7,7 +7,7 @@ flowchart LR
     U[Customer browser / React] -->|HTTPS REST and SSE| WEB[Spring Boot HTTP service]
     E[External MCP client] -->|JSON-RPC POST /mcp| GW[MCP gateway]
     WEB --> GEN[Chat planner and conversation state]
-    GEN -->|Loopback MCP client| GW
+    GEN -->|In-process MCP client| GW
     GEN -.->|Optional read-side proposals| LLM[Groq compatible model]
     GW --> VAL[Schema validation]
     WEB --> VAL
@@ -50,7 +50,7 @@ Primary and foreign keys are defined in [`src/main/resources/schema.sql`](src/ma
 
 ## One service, three entry points
 
-React posts a message to /api/chat and reads server-sent events with a bearer-authenticated fetch. Streams starts a virtual thread for each conversation turn. Genie uses McpClient to POST JSON-RPC requests to the bundled /mcp endpoint over loopback HTTP. External clients use the same endpoint through HTTPS. Each turn that uses tools starts with initialize, notifications/initialized and tools/list. Each tools/call uses that turn’s bearer credential. The shared transport never stores a user token. The server port comes from the embedded server and the host is fixed to 127.0.0.1.
+React posts a message to /api/chat and reads server-sent events with a bearer-authenticated fetch. Streams starts a virtual thread for each conversation turn. Genie uses McpClient to send JSON-RPC requests directly to the authenticated gateway in the same JVM. External clients use POST /mcp over HTTPS. The HTTP controller checks the Origin header before calling the same dispatcher. Each turn that uses tools starts with initialize, notifications/initialized and tools/list. Each tools/call uses that turn’s bearer credential. The shared transport never stores a user token.
 
 Commerce REST clients use POST /api/tools/{toolName}. All eight tools share Schemas.validate and Commerce.call. The web controller handles profile limits, cancellation of a declined preview and delivery notifications locally. The chat client never automatically retries an uncertain purchase. The connection check verifies discovery and reads the cart. It does not verify remote routing, TLS or a third-party model.
 

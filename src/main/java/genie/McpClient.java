@@ -1,40 +1,24 @@
 package genie;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import org.springframework.boot.web.context.WebServerInitializedEvent;
-import org.springframework.context.event.EventListener;
-import org.springframework.http.MediaType;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 
-import java.net.Proxy;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiFunction;
 import static genie.Util.*;
 
-/** Stateless Streamable HTTP client for the bundled MCP endpoint. No credentials are shared across turns. */
+/** Per-turn MCP client sharing the authenticated JSON-RPC dispatcher with POST /mcp. */
 @Component
 class McpClient {
     private static final String VERSION="2025-06-18";
     private final AtomicLong ids=new AtomicLong();
-    private volatile int port=8080;
-    RestClient transport;
+    BiFunction<String,JsonNode,ResponseEntity<?>> transport;
 
-    McpClient(){
-        var requests=new SimpleClientHttpRequestFactory();
-        requests.setProxy(Proxy.NO_PROXY);
-        requests.setConnectTimeout(2500);
-        requests.setReadTimeout(10000);
-        transport=RestClient.builder().requestFactory(requests).build();
+    McpClient(Gateway gateway){
+        transport=gateway::dispatch;
     }
-
-    @EventListener
-    public void onStart(WebServerInitializedEvent event){
-        port=event.getWebServer().getPort();
-    }
-
     private JsonNode send(String bearer,String method,Object params){
         boolean notification=method.startsWith("notifications/");
         long id=ids.incrementAndGet();
@@ -43,26 +27,17 @@ class McpClient {
         message.put("method",method);
         message.put("params",params);
         if(!notification)message.put("id",id);
-        try{
-            var post=transport.post().uri("http://127.0.0.1:"+port+"/mcp")
-                .header("Authorization",bearer)
-                .contentType(MediaType.APPLICATION_JSON)
-                .accept(MediaType.APPLICATION_JSON,MediaType.TEXT_EVENT_STREAM);
-            if(!method.equals("initialize"))post.header("MCP-Protocol-Version",VERSION);
-            var response=post.body(message).retrieve().toEntity(JsonNode.class);
-            if(notification){
-                check(response.getStatusCode().value()==202,"MCP initialization was not acknowledged.");
-                return JSON.nullNode();
-            }
-            var reply=response.getBody();
-            check(reply!=null && "2.0".equals(text(reply,"jsonrpc")) && reply.path("id").asLong()==id
-                && reply.has("result"),"Invalid MCP response. Check the order status before retrying.");
-            return reply.get("result");
-        }catch(RestClientException ex){
-            throw new IllegalArgumentException("I couldn’t reach the ordering service. Check My orders before retrying.");
+        var response=transport.apply(bearer,node(message));
+        if(notification){
+            check(response.getStatusCode().value()==202,"MCP initialization was not acknowledged.");
+            return JSON.nullNode();
         }
+        var reply=node(response.getBody());
+        check(response.getStatusCode().value()==200 && "2.0".equals(text(reply,"jsonrpc"))
+            && reply.path("id").asLong()==id && reply.has("result"),
+            "Invalid MCP response. Check the order status before retrying.");
+        return reply.get("result");
     }
-
     final class Turn {
         private final String bearer;
         private Set<String> tools;

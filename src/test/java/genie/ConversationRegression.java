@@ -3,8 +3,6 @@ package genie;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.test.web.client.MockMvcClientHttpRequestFactory;
-import org.springframework.web.client.RestClient;
 import java.util.*;
 import static genie.Util.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -18,7 +16,6 @@ class ConversationRegression {
             "--spring.datasource.username=sa","--spring.datasource.password=")){
             FlowTest f=new FlowTest();
             f.http=MockMvcBuilders.standaloneSetup(ctx.getBean(Accounts.class),ctx.getBean(Gateway.class),ctx.getBean(Streams.class)).build();
-            ctx.getBean(McpClient.class).transport=RestClient.builder().requestFactory(new MockMvcClientHttpRequestFactory(f.http)).build();
             var profile=Map.of("city","Bengaluru","diet","veg","budget",501,"allergens",List.of("peanut"));
             f.token=text(f.postJson("/api/guest",profile,200),"token");
             f.chat("sause");assertTrue(f.reply.toString().contains("Which sauce"),f.reply.toString());

@@ -50,6 +50,10 @@ class Gateway {
                           @RequestHeader(value="Origin",required=false) String origin,@RequestBody JsonNode request){
         if(origin!=null && !origin.matches("https?://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?")
             && !origin.equals(System.getenv("APP_ORIGIN")) && !origin.equals(System.getenv("RENDER_EXTERNAL_URL")))return ResponseEntity.status(403).build();
+        return dispatch(h,request);
+    }
+
+    ResponseEntity<?> dispatch(String h,JsonNode request){
         String uid=accounts.user(h);
         var id=request.path("id");
         String method=text(request,"method");

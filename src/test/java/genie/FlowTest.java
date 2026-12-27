@@ -29,16 +29,17 @@ class FlowTest {
         try(var ctx=new SpringApplicationBuilder(App.class).web(WebApplicationType.NONE).run(
             "--spring.datasource.url=jdbc:h2:mem:flow;MODE=MySQL;DATABASE_TO_LOWER=TRUE","--spring.datasource.username=sa","--spring.datasource.password=")){
             http=MockMvcBuilders.standaloneSetup(ctx.getBean(Accounts.class),ctx.getBean(Gateway.class),ctx.getBean(Streams.class),ctx.getBean(Voice.class)).build();
-            var requests=new org.springframework.test.web.client.MockMvcClientHttpRequestFactory(http);
             var rpcCounts=new java.util.concurrent.ConcurrentHashMap<String,Integer>();
-            ctx.getBean(McpClient.class).transport=org.springframework.web.client.RestClient.builder()
-                .requestFactory(requests).requestInterceptor((request,payload,chain)->{
-                    assertEquals("/mcp",request.getURI().getPath());
-                    assertTrue(request.getHeaders().getFirst("Authorization").startsWith("Bearer "));
-                    var method=text(parse(new String(payload,StandardCharsets.UTF_8)),"method");
-                    rpcCounts.merge(method,1,Integer::sum);
-                    return chain.execute(request,payload);
-                }).build();
+            var client=ctx.getBean(McpClient.class);
+            var dispatch=client.transport;
+            client.transport=(bearer,request)->{
+                assertTrue(bearer.startsWith("Bearer "));
+                rpcCounts.merge(text(request,"method"),1,Integer::sum);
+                return dispatch.apply(bearer,request);
+            };
+            assertEquals(401,assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                ()->client.new Turn("Bearer invalid").discover()).getStatusCode().value());
+            rpcCounts.clear();
             catalog=ctx.getBean(Catalog.class);
             db=ctx.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
             service=ctx.getBean(Commerce.class);
@@ -63,7 +64,7 @@ class FlowTest {
             for(String method:List.of("initialize","notifications/initialized","tools/list","tools/call"))
                 assertTrue(rpcCounts.getOrDefault(method,0)>0,method);
             assertEquals(rpcCounts.get("initialize"),rpcCounts.get("tools/list"));
-            System.out.println("Web agent MCP requests through MockMvc: "+rpcCounts);
+            System.out.println("In-process web agent MCP requests: "+rpcCounts);
         }
     }
     JsonNode postJson(String path,Object payload,int status) throws Exception{
@@ -127,6 +128,14 @@ class FlowTest {
         badInput.put("lat",0);
         postJson("/api/signup",badInput,400);
         String account=text(postJson("/api/signup",demo,200),"token");
+        token=account;
+        chat("Something spicy under ₹300");
+        assertTrue(preview.has("confirmation_id") || !choices.isEmpty(),reply.toString());
+        var basket=call("view_cart",none);
+        chat("Show me restaurants. Don't add anything.");
+        assertFalse(choices.isEmpty(),reply.toString());
+        assertEquals(basket,call("view_cart",none));
+        reject("track_order",none);
         var resp=http.perform(get("/api/profile").header("Authorization","Bearer "+account)).andReturn().getResponse();
         assertEquals(200,resp.getStatus());
         assertEquals(2,parse(resp.getContentAsString()).path("allergens").size());

@@ -37,6 +37,8 @@ For isolated automated evaluation, `POST /api/eval/token` generates a fresh acco
 | Runtime food-intent interpretation and read-side suggestions | Optional Groq `openai/gpt-oss-20b` or configured compatible model | Suggests schema-validated read actions for catalogue/search, cart inspection and tracking | Java, SQL and the deterministic confirmation flow enforce restrictions and writes. Local fallback does not require an API key. |
 | Runtime speech transcription (optional) | Groq Whisper when configured | Produces an editable transcript; does not send an order or message automatically | Browser speech recognition is a fallback. Provider availability, quota and microphone permission vary. |
 | Development assistance, 27 Dec 2026 | ChatGPT | Reviewed the existing GitHub source, prepared submission documentation, an architecture/data-model diagram, environment-variable template and deployment configuration | Repository file contents and existing test history were checked; this documentation change does not constitute a new hosted evaluation. |
+| Catalogue seed fix, 27 Dec 2026 | ChatGPT / Codex | Diagnosed concurrent insert attempts on R001. Added a transaction-scoped PostgreSQL lock, a second completeness check, missing-row inserts, rollback on checked exceptions and regression tests in commit `7f98dd5`. | The H2 test restored 120 restaurants and 3,000 dishes and preserved edits and an existing cart. The parallel PostgreSQL test was skipped because the disposable local cluster stalled during initialization. |
+| Chat transport fix, 27–28 Dec 2026 | ChatGPT / Codex | Traced the ordering-service message to the internal HTTP client. Replaced the loopback request with shared authenticated JSON-RPC dispatch and updated the regression tests. External clients still use POST /mcp. | Java 21 and H2 with model calls disabled. Both reported prompts completed over local HTTP in 1,023 ms and 1,112 ms. The first produced a preview. The second preserved the cart. Zero orders were placed in this smoke test. Production behavior remains unverified. |
 
 The local test results documented later in this README are historical measurements, not proof of a successful live deployment. Do not publish actual model keys, database passwords or bearer tokens.
 
@@ -138,7 +140,7 @@ The default agent uses a local grammar, structured tool calls and explicit conve
 
 ## Evaluation
 
-Run `mvn test` with GENIE_API_KEY unset. FlowTest runs the HTTP controllers in Spring MockMvc, uses an isolated H2 database and records each task in target/eval.json. The web agent uses the same MCP client as the running app. MockMvc replaces the network transport during tests. Assertions check the handshake, tool discovery, bearer authentication and call results. The evaluation disables the artificial typing delay and external model calls. The sample set repeats some phrasings across different profiles.
+Run `mvn test` with GENIE_API_KEY unset. FlowTest runs the HTTP controllers in Spring MockMvc, uses an isolated H2 database and records each task in target/eval.json. The web agent uses the same MCP client as the running app. Chat invokes the MCP dispatcher in-process. MockMvc separately exercises the external /mcp endpoint. Assertions check the handshake, tool discovery, bearer authentication and call results. The evaluation disables the artificial typing delay and external model calls. The sample set repeats some phrasings across different profiles.
 
 | Previous release local measurement (before guest/coupon changes) | Result |
 | --- | ---: |

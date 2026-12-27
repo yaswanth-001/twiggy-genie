@@ -3,8 +3,6 @@ package genie;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.test.web.client.MockMvcClientHttpRequestFactory;
-import org.springframework.web.client.RestClient;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.List;
@@ -19,7 +17,6 @@ class WeatherChatRegression {
             "--spring.datasource.url=jdbc:h2:mem:weatherreg;MODE=MySQL;DATABASE_TO_LOWER=TRUE",
             "--spring.datasource.username=sa","--spring.datasource.password=")){
             var mock=MockMvcBuilders.standaloneSetup(ctx.getBean(Accounts.class),ctx.getBean(Gateway.class),ctx.getBean(Streams.class)).build();
-            ctx.getBean(McpClient.class).transport=RestClient.builder().requestFactory(new MockMvcClientHttpRequestFactory(mock)).build();
             var guest=mock.perform(post("/api/guest").contentType("application/json").content(json(Map.of("city","Bengaluru","diet","veg","allergens",List.of("peanut"),"budget",500)))).andReturn().getResponse();
             assertEquals(200,guest.getStatus());
             String bearer="Bearer "+text(parse(guest.getContentAsString(StandardCharsets.UTF_8)),"token");
