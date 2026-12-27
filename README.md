@@ -2,6 +2,44 @@
 
 Order food in chat or connect an MCP client to the same basket. This Round 2 project uses Java 21, Spring Boot 3.5, JDBC with SQL, and React 19. All orders are simulated. There are no payments or real deliveries.
 
+## Submission quick start
+
+**Status:** the source contains the React frontend, Java 21 / Spring Boot backend, MCP gateway, PostgreSQL-compatible schema and Docker build. Hosted deployment, external MCP interoperability and hosted account persistence must be tested against the final public URL before calling them verified.
+
+- **Local:** follow the Build from source section below. Use Java 21, Maven 3.9, Node.js 22 and npm.
+- **Hosted:** use a dedicated PostgreSQL database (for example Supabase or Neon). Configure the host's private environment variables using [`.env.example`](.env.example). Do not commit real credentials. Spring Boot reads process environment variables; copying the example file alone does not load them.
+- **Vercel:** import this repository from GitHub, choose the Container preset (beta; see [Vercel container deployment](https://vercel.com/changelog/deploy-a-container-from-a-plain-dockerfile)), keep the root directory `./`, then set the server environment variables before deploying. The root Dockerfile builds and serves both React and Java. Use the PostgreSQL JDBC session-pooler connection, its role and password. Set `APP_ORIGIN` to the final public HTTPS origin for browser-origin MCP clients. Vercel may scale to zero or create multiple instances; transient dialogue state is not guaranteed to survive restarts or be shared between instances.
+- **Render alternative:** import the same repository as a Docker web service or use `render.yaml`. Check the plan, limits and cold-start behavior. Both front end and back end are served by the Java process.
+- **Verification:** visit the public HTTPS origin and `/api/health`, then open an incognito window, register and log in with a synthetic test profile, browse, preview a simulated basket and check the MCP connection. Do not place a real order; all orders here are simulated. Check deployment logs and confirm no credentials are exposed.
+
+### Test login / evaluator access
+
+There is no pre-seeded shared customer password. From the live or local homepage choose **Sign in → Create account**, register with a fresh synthetic email (e.g. `reviewer-demo@example.test` if accepted by the deployment) and your own temporary password, then use those same credentials to sign in. Choose Bengaluru, vegetarian, a ₹500 budget and explicit food preferences for testing. Do not enter actual address, personal or payment details.
+
+For isolated automated evaluation, `POST /api/eval/token` generates a fresh account and a 24-hour bearer token. Use the sample body and MCP commands below. A verified shared hosted test login is pending until the public deployment is available; no unstaged credential is claimed to work.
+
+### Feature status for the reviewer
+
+| Feature | Source status |
+| --- | --- |
+| React chat/storefront, signup/login and guest browsing | Implemented |
+| Eight required MCP tools, authenticated REST adapter | Implemented |
+| PostgreSQL persistence, catalogue seeding, profile-based validation | Implemented; hosted verification pending |
+| Budget/allergen filtering, explicit and high-value order confirmation | Implemented; locally regression-tested |
+| Chat streaming, order tracking, voice options and Groq-assisted read-side planning | Implemented; cloud/provider behavior depends on configuration |
+| Real payments, delivery or bookings | Not implemented; simulation only |
+| Live public service and external MCP client | Deployment verification pending |
+
+### AI usage log
+
+| Usage | Tool/model | What it assisted with | Verification or limitation |
+| --- | --- | --- | --- |
+| Runtime food-intent interpretation and read-side suggestions | Optional Groq `openai/gpt-oss-20b` or configured compatible model | Suggests schema-validated read actions for catalogue/search, cart inspection and tracking | Java, SQL and the deterministic confirmation flow enforce restrictions and writes. Local fallback does not require an API key. |
+| Runtime speech transcription (optional) | Groq Whisper when configured | Produces an editable transcript; does not send an order or message automatically | Browser speech recognition is a fallback. Provider availability, quota and microphone permission vary. |
+| Development assistance, 27 Dec 2026 | ChatGPT | Reviewed the existing GitHub source, prepared submission documentation, an architecture/data-model diagram, environment-variable template and deployment configuration | Repository file contents and existing test history were checked; this documentation change does not constitute a new hosted evaluation. |
+
+The local test results documented later in this README are historical measurements, not proof of a successful live deployment. Do not publish actual model keys, database passwords or bearer tokens.
+
 ## Run on Windows
 
 The private distribution includes the organizer data and a compiled runtime. Extract the full archive first. Run **install-on-D.cmd** once to copy it to D:\twiggy-genie and start it, or **run.cmd** to start in place. The installer stops if the destination exists. Java 21 is required. Open http://localhost:8080 when Spring has finished starting. Use Sign in → Create account, or sign in to an existing account. A guest prompt stays in the input after registration. Press Send to submit it.

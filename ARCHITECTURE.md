@@ -1,5 +1,53 @@
 # Architecture and walkthrough
 
+## System diagram
+
+```mermaid
+flowchart LR
+    U[Customer browser / React] -->|HTTPS REST and SSE| WEB[Spring Boot HTTP service]
+    E[External MCP client] -->|JSON-RPC POST /mcp| GW[MCP gateway]
+    WEB --> GEN[Chat planner and conversation state]
+    GEN -->|Loopback MCP client| GW
+    GEN -.->|Optional read-side proposals| LLM[Groq compatible model]
+    GW --> VAL[Schema validation]
+    WEB --> VAL
+    VAL --> COM[Commerce and catalogue services]
+    COM -->|JDBC transactions| DB[(PostgreSQL)]
+    SEED[Organizer catalogue seed] --> DB
+```
+
+Both entry points use the same tool schemas and commerce enforcement. The optional model never owns order state or independently authorizes an order. The cloud host serves the UI and API; PostgreSQL holds persistent state rather than container-local storage.
+
+## Data model (core relationships)
+
+```mermaid
+erDiagram
+    ACCOUNTS ||--o{ SESSIONS : owns
+    ACCOUNTS ||--o{ CART : owns
+    DISHES ||--o{ CART : referenced_by
+    RESTAURANTS ||--o{ DISHES : serves
+    ACCOUNTS ||--o| PREVIEWS : creates
+    ACCOUNTS ||--o{ ORDERS : places
+    ORDERS ||--o| ORDER_DISCOUNTS : records
+    ORDERS ||--o| ORDER_PROMOTION_CODES : records
+    ACCOUNTS ||--o{ RESTAURANT_FAVORITES : saves
+    RESTAURANTS ||--o{ RESTAURANT_FAVORITES : saved_as
+    ACCOUNTS ||--o{ RESERVATIONS : requests
+    RESTAURANTS ||--o{ RESERVATIONS : hosts
+    RESTAURANTS ||--o{ RESTAURANT_REVIEWS : receives
+    ORDERS ||--o| RESTAURANT_REVIEWS : verifies
+    ACCOUNTS ||--o| PREFERENCE_MEMORY : opts_in
+```
+
+Primary and foreign keys are defined in [`src/main/resources/schema.sql`](src/main/resources/schema.sql). `cart` is keyed by account and dish; `previews` is keyed by account, with a unique nonce and cart revision. Orders retain immutable item snapshots. Sessions store token digests rather than raw bearer credentials. Additional per-account tables track guest status, food preference confirmation, promotions and welcome-coupon state.
+
+## Deployment trade-offs
+
+- A combined Java/React container keeps the web API same-origin and uses the same backend for web and MCP clients. It is simpler to deploy than separate frontend and backend services.
+- PostgreSQL provides durable account and commerce state. Using a dedicated database and server-only credentials avoids committing secrets or storing production data on an ephemeral container filesystem.
+- Chat choices and consent conversation state are transient, unlike persisted carts/orders. A serverless container can restart or scale across instances. New previews may be necessary after restart, and hosted multi-turn behavior must be tested. A single long-running service avoids cross-instance dialogue inconsistency.
+- Rule-based validation makes constraints and consent auditable but may decline requests a model alone might improvise. Catalogue gaps are surfaced instead of inventing dishes.
+
 ## One service, three entry points
 
 React posts a message to /api/chat and reads server-sent events with a bearer-authenticated fetch. Streams starts a virtual thread for each conversation turn. Genie uses McpClient to POST JSON-RPC requests to the bundled /mcp endpoint over loopback HTTP. External clients use the same endpoint through HTTPS. Each turn that uses tools starts with initialize, notifications/initialized and tools/list. Each tools/call uses that turn’s bearer credential. The shared transport never stores a user token. The server port comes from the embedded server and the host is fixed to 127.0.0.1.
