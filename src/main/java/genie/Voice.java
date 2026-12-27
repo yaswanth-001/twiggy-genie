@@ -27,12 +27,12 @@ class Voice {
         }catch(Exception e){return false;}
     }
     @GetMapping("/status")
-    Map<String,Object> status(@RequestHeader("Authorization") String h){
+    Map<String,Object> status(@RequestHeader(value="Authorization",required=false) String h){
         accounts.user(h);
         return Map.of("whisper",configured(),"model",configured()?"whisper-large-v3-turbo":"browser");
     }
     @PostMapping(value="/transcribe",consumes="multipart/form-data")
-    Map<String,String> transcribe(@RequestHeader("Authorization") String h,@RequestParam("audio") MultipartFile audio){
+    Map<String,String> transcribe(@RequestHeader(value="Authorization",required=false) String h,@RequestParam("audio") MultipartFile audio){
         String uid=accounts.user(h);
         if(!configured())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Whisper is not configured.");
         String type=Optional.ofNullable(audio.getContentType()).orElse("").split(";")[0];
